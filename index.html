@@ -176,6 +176,26 @@
     textarea { min-height: 70px; resize: vertical; }
     input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
 
+    .price-row { display: flex; gap: 8px; align-items: stretch; }
+    .price-row input { flex: 1; }
+    .btn-tasar {
+      flex: 0 0 auto; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(34, 197, 94, 0.5);
+      background: rgba(34, 197, 94, 0.16); color: #4ade80; font-weight: 700; font-size: 0.84rem;
+      cursor: pointer; white-space: nowrap;
+    }
+    .btn-tasar:disabled { opacity: 0.6; cursor: wait; }
+    .tasacion-box {
+      margin-top: 8px; background: rgba(34, 197, 94, 0.08); border: 1px solid rgba(34, 197, 94, 0.35);
+      border-radius: 10px; padding: 10px 12px; font-size: 0.8rem; line-height: 1.4;
+      display: none; flex-direction: column; gap: 6px;
+    }
+    .tasacion-box.show { display: flex; }
+    .tasacion-range { font-size: 0.92rem; font-weight: 700; color: #4ade80; }
+    .tasacion-apply {
+      align-self: flex-start; background: var(--ok); color: #052e16; border: none;
+      padding: 6px 12px; border-radius: 8px; font-weight: 700; font-size: 0.8rem; cursor: pointer;
+    }
+
     .photo-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .photo-box {
       background: var(--bg); border: 1px dashed var(--border); border-radius: 12px;
@@ -434,7 +454,11 @@
         </div>
         <div class="full">
           <label>Precio compra / valor (€)</label>
-          <input id="fPrecio" type="text" inputmode="decimal" placeholder="Ej: 45" />
+          <div class="price-row">
+            <input id="fPrecio" type="text" inputmode="decimal" placeholder="Ej: 45" />
+            <button type="button" class="btn-tasar" id="btnAiAppraise" onclick="appraiseWithAI()">💶 Tasar</button>
+          </div>
+          <div id="tasacionBox" class="tasacion-box"></div>
         </div>
         <div class="full">
           <label>Notas</label>
@@ -852,10 +876,7 @@
     closeModal("camModal");
   }
 
-  function setCamMode(mode) {
-    camMode = mode;
-    updateCamUI();
-  }
+  function setCamMode(mode) { camMode = mode; updateCamUI(); }
   function stepCamZoom(delta) {
     camZoom = Math.min(4.0, Math.max(1.0, Math.round((camZoom + delta) * 10) / 10));
     updateCamUI();
@@ -1130,7 +1151,7 @@
     }
   }
 
-  // --- Gemini IA (SOLO RELLENA CAMPOS VACÍOS) ---
+  // --- Gemini IA ---
   async function callGeminiJson(promptText, base64Images) {
     const apiKey = getGeminiKey();
     if (!apiKey) {
@@ -1206,6 +1227,70 @@
     } finally {
       btn.disabled = false; btn.textContent = "✨ IA (solo vacíos)";
     }
+  }
+
+  // --- NUEVO: TASACIÓN PRECISA CON IA (USA TODOS LOS DATOS + FOTOS) ---
+  async function appraiseWithAI() {
+    const pais = document.getElementById("fPais").value.trim();
+    const denom = document.getElementById("fDenominacion").value.trim();
+    const imgs = [currentAnverso, currentReverso].filter(src => src && src.startsWith("data:image"));
+    if (!pais && !denom && !imgs.length) {
+      showToast("Introduce al menos país/denominación o sube una foto antes de tasar");
+      return;
+    }
+
+    const btn = document.getElementById("btnAiAppraise");
+    const box = document.getElementById("tasacionBox");
+    btn.disabled = true; btn.textContent = "⏳ Tasando...";
+    box.classList.add("show");
+    box.innerHTML = `<span style="color:var(--muted);">Analizando datos y fotos para estimar valor real de mercado...</span>`;
+
+    const ficha = [
+      `Tipo: ${document.getElementById("fTipo").value}`,
+      pais ? `País: ${pais}` : "",
+      denom ? `Denominación: ${denom}` : "",
+      document.getElementById("fAnio").value.trim() ? `Año/Época: ${document.getElementById("fAnio").value.trim()}` : "",
+      document.getElementById("fReferencia").value.trim() ? `Referencia catálogo: ${document.getElementById("fReferencia").value.trim()}` : "",
+      document.getElementById("fCeca").value.trim() ? `Ceca: ${document.getElementById("fCeca").value.trim()}` : "",
+      document.getElementById("fEmperador").value.trim() ? `Monarca/Emperador/Pte.: ${document.getElementById("fEmperador").value.trim()}` : "",
+      document.getElementById("fConservacion").value ? `Conservación declarada: ${document.getElementById("fConservacion").value}` : "Conservación: no indicada (estímala por las fotos si existen)",
+      document.getElementById("fMaterial").value.trim() ? `Material: ${document.getElementById("fMaterial").value.trim()}` : "",
+      document.getElementById("fPeso").value.trim() ? `Peso: ${document.getElementById("fPeso").value.trim()} g` : "",
+      document.getElementById("fDiametro").value.trim() ? `Diámetro/Tamaño: ${document.getElementById("fDiametro").value.trim()} mm` : "",
+      document.getElementById("fNotas").value.trim() ? `Notas: ${document.getElementById("fNotas").value.trim()}` : ""
+    ].filter(Boolean).join("\n");
+
+    const prompt = `Eres un tasador numismático profesional con amplia experiencia en el mercado español y europeo (subastas, Todocolección, eBay vendidos, MA-Shops, Numista).
+Evalúa esta pieza usando TODOS sus datos técnicos y las fotos adjuntas (si las hay). Da un precio REALISTA de venta entre coleccionistas (NO precios inflados de catálogo ni de tiendas caras) en euros (€) para ese año, ceca, tirada y estado de conservación concreto.
+
+Ficha de la pieza:
+${ficha}
+
+Devuelve ÚNICAMENTE un JSON válido en español con este formato:
+{"min": número_entero_o_decimal, "max": número_entero_o_decimal, "sugerido": número_entero_o_decimal, "explicacion": "1 o 2 frases breves explicando por qué vale eso según rareza, metal, ceca y conservación"}`;
+
+    try {
+      const res = await callGeminiJson(prompt, imgs);
+      if (!res) { box.classList.remove("show"); return; }
+      const min = String(res.min ?? "").replace(/[^0-9.,]/g, "").replace(",", ".");
+      const max = String(res.max ?? "").replace(/[^0-9.,]/g, "").replace(",", ".");
+      const sug = String(res.sugerido ?? "").replace(/[^0-9.,]/g, "").replace(",", ".");
+      const exp = escapeHtml(res.explicacion || "");
+      box.innerHTML = `
+        <div class="tasacion-range">Rango estimado: ${escapeHtml(min)} € – ${escapeHtml(max)} € (sugerido: ${escapeHtml(sug)} €)</div>
+        <div>${exp}</div>
+        ${sug ? `<button type="button" class="tasacion-apply" onclick="applySuggestedPrice('${sug}')">Aplicar ${escapeHtml(sug)} €</button>` : ""}
+      `;
+    } catch (err) {
+      box.innerHTML = `<span style="color:var(--danger);">Error al tasar: ${escapeHtml(err.message || "falló")}</span>`;
+    } finally {
+      btn.disabled = false; btn.textContent = "💶 Tasar";
+    }
+  }
+
+  function applySuggestedPrice(val) {
+    document.getElementById("fPrecio").value = val;
+    showToast(`Precio actualizado a ${val} €`);
   }
 
   function handleScanImage(ev) {
@@ -1345,6 +1430,8 @@
 
   function openAddModal(item = null, copyMode = false) {
     isDuplicating = copyMode;
+    document.getElementById("tasacionBox").classList.remove("show");
+    document.getElementById("tasacionBox").innerHTML = "";
     document.getElementById("formTitle").textContent = copyMode
       ? "Nueva pieza (duplicada)"
       : (item && item.id ? "Editar pieza" : "Nueva pieza");
