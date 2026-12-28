@@ -145,7 +145,7 @@
     .fab:active { background: var(--accent-dark); transform: scale(0.95); }
 
     .modal-backdrop {
-      position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.8);
+      position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.82);
       display: none; align-items: flex-end; justify-content: center; padding: 0;
     }
     .modal-backdrop.open { display: flex; }
@@ -218,7 +218,39 @@
     .detail-item .k { font-size: 0.66rem; color: var(--muted); text-transform: uppercase; }
     .detail-item .v { font-size: 0.88rem; font-weight: 600; margin-top: 2px; word-break: break-word; }
 
-    #cropModal { z-index: 80; }
+    /* Controles analógicos - y + */
+    .stepper-row {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+      padding: 6px 10px; gap: 8px;
+    }
+    .stepper-label { font-size: 0.78rem; color: var(--muted); min-width: 72px; }
+    .stepper-controls { display: flex; align-items: center; gap: 10px; }
+    .stepper-btn {
+      width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--accent);
+      background: rgba(245, 158, 11, 0.14); color: var(--accent);
+      font-size: 1.35rem; font-weight: 700; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; user-select: none;
+    }
+    .stepper-btn:active { background: var(--accent); color: #0f1115; }
+    .stepper-val { min-width: 48px; text-align: center; font-weight: 700; font-size: 0.92rem; color: var(--text); }
+
+    /* Modal Cámara en Directo */
+    #camModal { z-index: 85; background: rgba(0, 0, 0, 0.94); }
+    .cam-stage {
+      position: relative; width: 100%; max-width: 340px; aspect-ratio: 1 / 1;
+      margin: 0 auto; background: #000; border-radius: 16px; overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    #camVideo {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+      transform-origin: center center;
+    }
+    #camOverlayCanvas {
+      position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+    }
+
+    #cropModal { z-index: 90; }
     #numistaModal { z-index: 70; }
     .crop-stage {
       width: 100%; background: #000; border-radius: 14px; overflow: hidden;
@@ -233,8 +265,6 @@
       background: var(--bg); color: var(--muted); font-size: 0.82rem; font-weight: 600; cursor: pointer;
     }
     .crop-mode-btn.active { background: var(--accent); color: #0f1115; border-color: var(--accent); }
-    .crop-zoom-row { display: flex; align-items: center; gap: 10px; font-size: 0.8rem; color: var(--muted); }
-    .crop-zoom-row input[type="range"] { flex: 1; accent-color: var(--accent); padding: 0; }
 
     .scan-result {
       background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
@@ -260,7 +290,7 @@
     .toast {
       position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%);
       background: #1e293b; color: var(--text); padding: 10px 16px; border-radius: 999px;
-      border: 1px solid var(--accent); font-size: 0.84rem; z-index: 100;
+      border: 1px solid var(--accent); font-size: 0.84rem; z-index: 120;
       opacity: 0; pointer-events: none; transition: opacity 0.2s; max-width: 90vw; text-align: center;
     }
     .toast.show { opacity: 1; }
@@ -312,6 +342,9 @@
 <!-- Lista desplegable de autocompletado de países -->
 <datalist id="countriesList"></datalist>
 
+<!-- Input oculto para elegir foto desde galería -->
+<input type="file" id="galleryFileInput" accept="image/*" style="display:none" onchange="handleGalleryImage(event)" />
+
 <!-- Modal Formulario Añadir / Editar -->
 <div class="modal-backdrop" id="formModal">
   <div class="modal">
@@ -323,16 +356,14 @@
       <input type="hidden" id="fId" />
 
       <div class="photo-row">
-        <label class="photo-box" id="boxAnverso">
+        <div class="photo-box" id="boxAnverso" onclick="openLiveCamera('anverso')">
           <img id="prevAnverso" style="display:none" />
           <span id="txtAnverso">📷 Foto Anverso</span>
-          <input type="file" accept="image/*" capture="environment" onchange="handleImage(event, 'anverso')" />
-        </label>
-        <label class="photo-box" id="boxReverso">
+        </div>
+        <div class="photo-box" id="boxReverso" onclick="openLiveCamera('reverso')">
           <img id="prevReverso" style="display:none" />
           <span id="txtReverso">📷 Foto Reverso</span>
-          <input type="file" accept="image/*" capture="environment" onchange="handleImage(event, 'reverso')" />
-        </label>
+        </div>
       </div>
 
       <div class="btn-row" style="margin-top:0;">
@@ -419,6 +450,85 @@
   </div>
 </div>
 
+<!-- Modal Cámara en Directo con Círculo / Rectángulo -->
+<div class="modal-backdrop" id="camModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="camTitle">Encuadrar en directo</h2>
+      <button class="icon-btn" onclick="closeLiveCamera()">✕</button>
+    </div>
+    <div class="modal-content">
+      <div class="crop-mode-row">
+        <button type="button" class="crop-mode-btn active" id="camModeCircle" onclick="setCamMode('circle')">⭕ Círculo</button>
+        <button type="button" class="crop-mode-btn" id="camModeRect" onclick="setCamMode('rect')">▭ Rectángulo</button>
+      </div>
+      <div class="cam-stage">
+        <video id="camVideo" autoplay playsinline muted></video>
+        <canvas id="camOverlayCanvas" width="320" height="320"></canvas>
+      </div>
+      <div class="stepper-row">
+        <span class="stepper-label">Zoom</span>
+        <div class="stepper-controls">
+          <button type="button" class="stepper-btn" onclick="stepCamZoom(-0.2)">−</button>
+          <span class="stepper-val" id="camZoomVal">1.0x</span>
+          <button type="button" class="stepper-btn" onclick="stepCamZoom(0.2)">+</button>
+        </div>
+      </div>
+      <div class="stepper-row">
+        <span class="stepper-label">Aro / Marco</span>
+        <div class="stepper-controls">
+          <button type="button" class="stepper-btn" onclick="stepCamRadius(-10)">−</button>
+          <span class="stepper-val" id="camSizeVal">132</span>
+          <button type="button" class="stepper-btn" onclick="stepCamRadius(10)">+</button>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary" onclick="pickFromGallery()">📁 Galería</button>
+        <button type="button" class="btn btn-primary" onclick="captureLivePhoto()">📸 Capturar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Recortador de Foto (para Galería o reajuste) -->
+<div class="modal-backdrop" id="cropModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Ajustar foto</h2>
+      <button class="icon-btn" onclick="closeModal('cropModal')">✕</button>
+    </div>
+    <div class="modal-content">
+      <div class="crop-mode-row">
+        <button type="button" class="crop-mode-btn active" id="modeCircle" onclick="setCropMode('circle')">⭕ Círculo (Moneda)</button>
+        <button type="button" class="crop-mode-btn" id="modeRect" onclick="setCropMode('rect')">▭ Rectángulo (Billete)</button>
+      </div>
+      <div class="crop-stage">
+        <canvas id="cropCanvas" width="320" height="320"></canvas>
+      </div>
+      <div class="stepper-row">
+        <span class="stepper-label">Zoom</span>
+        <div class="stepper-controls">
+          <button type="button" class="stepper-btn" onclick="stepCropZoom(-0.15)">−</button>
+          <span class="stepper-val" id="cropZoomVal">1.0x</span>
+          <button type="button" class="stepper-btn" onclick="stepCropZoom(0.15)">+</button>
+        </div>
+      </div>
+      <div class="stepper-row">
+        <span class="stepper-label">Aro / Marco</span>
+        <div class="stepper-controls">
+          <button type="button" class="stepper-btn" onclick="stepCropRadius(-10)">−</button>
+          <span class="stepper-val" id="cropSizeVal">132</span>
+          <button type="button" class="stepper-btn" onclick="stepCropRadius(10)">+</button>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('cropModal')">Cancelar</button>
+        <button type="button" class="btn btn-primary" onclick="applyCrop()">Recortar y usar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Modal Buscar en Numista -->
 <div class="modal-backdrop" id="numistaModal">
   <div class="modal">
@@ -452,34 +562,6 @@
       </label>
       <button type="button" class="btn btn-ai" id="btnRunScan" onclick="runAiScan()">🔍 Identificar y buscar en mi colección</button>
       <div id="scanOutput"></div>
-    </div>
-  </div>
-</div>
-
-<!-- Modal Recortador de Foto -->
-<div class="modal-backdrop" id="cropModal">
-  <div class="modal">
-    <div class="modal-header">
-      <h2>Encuadrar foto</h2>
-      <button class="icon-btn" onclick="closeModal('cropModal')">✕</button>
-    </div>
-    <div class="modal-content">
-      <div class="crop-mode-row">
-        <button type="button" class="crop-mode-btn active" id="modeCircle" onclick="setCropMode('circle')">⭕ Círculo (Moneda)</button>
-        <button type="button" class="crop-mode-btn" id="modeRect" onclick="setCropMode('rect')">▭ Rectángulo (Billete)</button>
-      </div>
-      <div class="crop-stage">
-        <canvas id="cropCanvas" width="320" height="320"></canvas>
-      </div>
-      <div class="crop-zoom-row">
-        <span>🔍</span>
-        <input type="range" id="cropZoom" min="0.5" max="4" step="0.02" value="1" />
-        <span id="cropZoomVal">1.0x</span>
-      </div>
-      <div class="btn-row">
-        <button type="button" class="btn btn-secondary" onclick="closeModal('cropModal')">Cancelar</button>
-        <button type="button" class="btn btn-primary" onclick="applyCrop()">Recortar y usar</button>
-      </div>
     </div>
   </div>
 </div>
@@ -589,7 +671,18 @@
   let lastScanInfo = null;
   let isDuplicating = false;
 
-  let cropImg = null, cropSide = "anverso", cropMode = "circle", cropScale = 1, cropOffsetX = 0, cropOffsetY = 0;
+  // Variables Cámara en directo
+  let camStream = null;
+  let camSide = "anverso";
+  let camMode = "circle";
+  let camZoom = 1.0;
+  let camRadius = 132;
+  const camVideo = document.getElementById("camVideo");
+  const camOverlayCanvas = document.getElementById("camOverlayCanvas");
+  const camOverlayCtx = camOverlayCanvas.getContext("2d");
+
+  // Variables Recortador (Galería)
+  let cropImg = null, cropSide = "anverso", cropMode = "circle", cropScale = 1, cropRadius = 132, cropOffsetX = 0, cropOffsetY = 0;
   let isDragging = false, dragStartX = 0, dragStartY = 0;
   const cropCanvas = document.getElementById("cropCanvas");
   const cropCtx = cropCanvas.getContext("2d");
@@ -723,6 +816,250 @@
     } catch { setStatus("err", "Sin conexión"); }
   }
 
+  // --- CÁMARA EN DIRECTO CON CÍRCULO / RECTÁNGULO ---
+  async function openLiveCamera(side) {
+    camSide = side;
+    camMode = (document.getElementById("fTipo").value === "Billete") ? "rect" : "circle";
+    camZoom = 1.0;
+    camRadius = (camMode === "circle") ? 132 : 146;
+    document.getElementById("camTitle").textContent = side === "anverso" ? "Foto Anverso (en directo)" : "Foto Reverso (en directo)";
+    updateCamUI();
+    openModal("camModal");
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showToast("Cámara directa no disponible; abriendo galería...");
+      closeLiveCamera();
+      pickFromGallery();
+      return;
+    }
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 1280 } },
+        audio: false
+      });
+      camVideo.srcObject = camStream;
+    } catch (err) {
+      showToast("Permiso de cámara denegado o no disponible. Usa Galería.");
+    }
+  }
+
+  function closeLiveCamera() {
+    if (camStream) {
+      camStream.getTracks().forEach(t => t.stop());
+      camStream = null;
+    }
+    camVideo.srcObject = null;
+    closeModal("camModal");
+  }
+
+  function setCamMode(mode) {
+    camMode = mode;
+    updateCamUI();
+  }
+  function stepCamZoom(delta) {
+    camZoom = Math.min(4.0, Math.max(1.0, Math.round((camZoom + delta) * 10) / 10));
+    updateCamUI();
+  }
+  function stepCamRadius(delta) {
+    camRadius = Math.min(156, Math.max(60, camRadius + delta));
+    updateCamUI();
+  }
+  function updateCamUI() {
+    document.getElementById("camModeCircle").classList.toggle("active", camMode === "circle");
+    document.getElementById("camModeRect").classList.toggle("active", camMode === "rect");
+    document.getElementById("camZoomVal").textContent = camZoom.toFixed(1) + "x";
+    document.getElementById("camSizeVal").textContent = String(camRadius);
+    camVideo.style.transform = `scale(${camZoom})`;
+    drawCamOverlay();
+  }
+  function getCamBox() {
+    const W = camOverlayCanvas.width, H = camOverlayCanvas.height;
+    if (camMode === "circle") return { type: "circle", cx: W / 2, cy: H / 2, r: camRadius };
+    const w = Math.min(308, camRadius * 2.1);
+    const h = Math.round(w * 0.52);
+    return { type: "rect", x: (W - w) / 2, y: (H - h) / 2, w, h };
+  }
+  function drawCamOverlay() {
+    const W = camOverlayCanvas.width, H = camOverlayCanvas.height;
+    camOverlayCtx.clearRect(0, 0, W, H);
+    const box = getCamBox();
+    camOverlayCtx.save();
+    camOverlayCtx.fillStyle = "rgba(0,0,0,0.58)";
+    camOverlayCtx.beginPath();
+    camOverlayCtx.rect(0, 0, W, H);
+    if (box.type === "circle") camOverlayCtx.arc(box.cx, box.cy, box.r, 0, Math.PI * 2, true);
+    else camOverlayCtx.rect(box.x, box.y, box.w, box.h);
+    camOverlayCtx.fill("evenodd");
+    camOverlayCtx.strokeStyle = "#f59e0b";
+    camOverlayCtx.lineWidth = 3;
+    camOverlayCtx.beginPath();
+    if (box.type === "circle") camOverlayCtx.arc(box.cx, box.cy, box.r, 0, Math.PI * 2);
+    else camOverlayCtx.rect(box.x, box.y, box.w, box.h);
+    camOverlayCtx.stroke();
+    camOverlayCtx.restore();
+  }
+
+  function captureLivePhoto() {
+    if (!camStream || !camVideo.videoWidth) {
+      showToast("Espera a que cargue la cámara o usa Galería");
+      return;
+    }
+    const vw = camVideo.videoWidth, vh = camVideo.videoHeight;
+    const minSide = Math.min(vw, vh);
+    const cropSize = minSide / camZoom;
+
+    const stageW = 320;
+    const box = getCamBox();
+    const out = document.createElement("canvas");
+    const octx = out.getContext("2d");
+
+    if (box.type === "circle") {
+      const size = 600;
+      out.width = size; out.height = size;
+      const fracR = (box.r * 2) / stageW;
+      const realSide = cropSize * fracR;
+      const rx = (vw - realSide) / 2;
+      const ry = (vh - realSide) / 2;
+      octx.fillStyle = "#0b0d11"; octx.fillRect(0, 0, size, size);
+      octx.save(); octx.beginPath(); octx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); octx.clip();
+      octx.drawImage(camVideo, rx, ry, realSide, realSide, 0, 0, size, size);
+      octx.restore();
+    } else {
+      const outW = 760, outH = Math.round(outW * (box.h / box.w));
+      out.width = outW; out.height = outH;
+      const realW = cropSize * (box.w / stageW);
+      const realH = cropSize * (box.h / stageW);
+      const rx = (vw - realW) / 2;
+      const ry = (vh - realH) / 2;
+      octx.fillStyle = "#0b0d11"; octx.fillRect(0, 0, outW, outH);
+      octx.drawImage(camVideo, rx, ry, realW, realH, 0, 0, outW, outH);
+    }
+
+    const dataUrl = out.toDataURL("image/jpeg", 0.8);
+    setCapturedPhoto(camSide, dataUrl);
+    closeLiveCamera();
+    showToast("📸 Foto capturada y recortada");
+  }
+
+  function pickFromGallery() {
+    closeLiveCamera();
+    cropSide = camSide;
+    const inp = document.getElementById("galleryFileInput");
+    inp.value = "";
+    inp.click();
+  }
+
+  function handleGalleryImage(ev) {
+    const file = ev.target.files[0]; if (!file) return;
+    ev.target.value = "";
+    cropMode = (document.getElementById("fTipo").value === "Billete") ? "rect" : "circle";
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        cropImg = img; cropOffsetX = 0; cropOffsetY = 0; cropScale = 1.0;
+        cropRadius = (cropMode === "circle") ? 132 : 146;
+        updateCropUI(); drawCropCanvas(); openModal("cropModal");
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function setCapturedPhoto(side, dataUrl) {
+    if (side === "anverso") {
+      currentAnverso = dataUrl;
+      document.getElementById("prevAnverso").src = dataUrl;
+      document.getElementById("prevAnverso").style.display = "block";
+      document.getElementById("txtAnverso").textContent = "Cambiar Anverso";
+    } else {
+      currentReverso = dataUrl;
+      document.getElementById("prevReverso").src = dataUrl;
+      document.getElementById("prevReverso").style.display = "block";
+      document.getElementById("txtReverso").textContent = "Cambiar Reverso";
+    }
+  }
+
+  // --- Recortador con botones analógicos - y + ---
+  function setCropMode(mode) { cropMode = mode; updateCropUI(); drawCropCanvas(); }
+  function stepCropZoom(delta) {
+    cropScale = Math.min(4.0, Math.max(0.5, Math.round((cropScale + delta) * 100) / 100));
+    updateCropUI(); drawCropCanvas();
+  }
+  function stepCropRadius(delta) {
+    cropRadius = Math.min(156, Math.max(60, cropRadius + delta));
+    updateCropUI(); drawCropCanvas();
+  }
+  function updateCropUI() {
+    document.getElementById("modeCircle").classList.toggle("active", cropMode === "circle");
+    document.getElementById("modeRect").classList.toggle("active", cropMode === "rect");
+    document.getElementById("cropZoomVal").textContent = cropScale.toFixed(1) + "x";
+    document.getElementById("cropSizeVal").textContent = String(cropRadius);
+  }
+  function getCropBox() {
+    const W = cropCanvas.width, H = cropCanvas.height;
+    if (cropMode === "circle") return { type: "circle", cx: W / 2, cy: H / 2, r: cropRadius };
+    const w = Math.min(308, cropRadius * 2.1);
+    const h = Math.round(w * 0.52);
+    return { type: "rect", x: (W - w) / 2, y: (H - h) / 2, w, h };
+  }
+  function drawCropCanvas() {
+    if (!cropImg) return;
+    const W = cropCanvas.width, H = cropCanvas.height;
+    cropCtx.clearRect(0, 0, W, H);
+    cropCtx.fillStyle = "#0b0d11"; cropCtx.fillRect(0, 0, W, H);
+    const fit = Math.min(W / cropImg.width, H / cropImg.height);
+    const drawW = cropImg.width * fit * cropScale, drawH = cropImg.height * fit * cropScale;
+    cropCtx.drawImage(cropImg, (W - drawW) / 2 + cropOffsetX, (H - drawH) / 2 + cropOffsetY, drawW, drawH);
+    const box = getCropBox();
+    cropCtx.save();
+    cropCtx.fillStyle = "rgba(0,0,0,0.62)";
+    cropCtx.beginPath(); cropCtx.rect(0, 0, W, H);
+    if (box.type === "circle") cropCtx.arc(box.cx, box.cy, box.r, 0, Math.PI * 2, true);
+    else cropCtx.rect(box.x, box.y, box.w, box.h);
+    cropCtx.fill("evenodd");
+    cropCtx.strokeStyle = "#f59e0b"; cropCtx.lineWidth = 2.5;
+    cropCtx.beginPath();
+    if (box.type === "circle") cropCtx.arc(box.cx, box.cy, box.r, 0, Math.PI * 2);
+    else cropCtx.rect(box.x, box.y, box.w, box.h);
+    cropCtx.stroke(); cropCtx.restore();
+  }
+  function applyCrop() {
+    if (!cropImg) return;
+    const W = cropCanvas.width, H = cropCanvas.height, box = getCropBox();
+    const fit = Math.min(W / cropImg.width, H / cropImg.height);
+    const drawW = cropImg.width * fit * cropScale, drawH = cropImg.height * fit * cropScale;
+    const dx = (W - drawW) / 2 + cropOffsetX, dy = (H - drawH) / 2 + cropOffsetY;
+    const out = document.createElement("canvas"), octx = out.getContext("2d");
+    if (box.type === "circle") {
+      const size = 600, ratio = size / (box.r * 2);
+      out.width = size; out.height = size;
+      octx.fillStyle = "#0b0d11"; octx.fillRect(0, 0, size, size);
+      octx.save(); octx.beginPath(); octx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); octx.clip();
+      octx.drawImage(cropImg, (dx - (box.cx - box.r)) * ratio, (dy - (box.cy - box.r)) * ratio, drawW * ratio, drawH * ratio);
+      octx.restore();
+    } else {
+      const outW = 760, outH = Math.round(outW * (box.h / box.w)), ratio = outW / box.w;
+      out.width = outW; out.height = outH;
+      octx.fillStyle = "#0b0d11"; octx.fillRect(0, 0, outW, outH);
+      octx.drawImage(cropImg, (dx - box.x) * ratio, (dy - box.y) * ratio, drawW * ratio, drawH * ratio);
+    }
+    setCapturedPhoto(cropSide, out.toDataURL("image/jpeg", 0.78));
+    closeModal("cropModal");
+  }
+  function getPointerPos(ev) {
+    const rect = cropCanvas.getBoundingClientRect();
+    const cx = ev.touches ? ev.touches[0].clientX : ev.clientX;
+    const cy = ev.touches ? ev.touches[0].clientY : ev.clientY;
+    return { x: (cx - rect.left) * (cropCanvas.width / rect.width), y: (cy - rect.top) * (cropCanvas.height / rect.height) };
+  }
+  cropCanvas.addEventListener("mousedown", e => { isDragging = true; const p = getPointerPos(e); dragStartX = p.x - cropOffsetX; dragStartY = p.y - cropOffsetY; });
+  cropCanvas.addEventListener("mousemove", e => { if (!isDragging) return; const p = getPointerPos(e); cropOffsetX = p.x - dragStartX; cropOffsetY = p.y - dragStartY; drawCropCanvas(); });
+  window.addEventListener("mouseup", () => { isDragging = false; });
+  cropCanvas.addEventListener("touchstart", e => { isDragging = true; const p = getPointerPos(e); dragStartX = p.x - cropOffsetX; dragStartY = p.y - cropOffsetY; }, { passive: true });
+  cropCanvas.addEventListener("touchmove", e => { if (!isDragging) return; e.preventDefault(); const p = getPointerPos(e); cropOffsetX = p.x - dragStartX; cropOffsetY = p.y - dragStartY; drawCropCanvas(); }, { passive: false });
+  cropCanvas.addEventListener("touchend", () => { isDragging = false; });
+
   // --- API de Numista ---
   function openNumistaModal() {
     if (!getNumistaKey()) {
@@ -759,7 +1096,7 @@
         </div>
       `).join("");
     } catch (err) {
-      box.innerHTML = `<div class="scan-result">Error Numista: ${escapeHtml(err.message)}. (Si ves un error de red/CORS en el PC, avísame y lo pasamos por tu Apps Script).</div>`;
+      box.innerHTML = `<div class="scan-result">Error Numista: ${escapeHtml(err.message)}.</div>`;
     }
   }
 
@@ -946,107 +1283,6 @@
     document.getElementById("fId").value = "";
     document.getElementById("formTitle").textContent = "Nueva pieza";
   }
-
-  // --- Recortador ---
-  function handleImage(ev, side) {
-    const file = ev.target.files[0]; if (!file) return;
-    ev.target.value = ""; cropSide = side;
-    cropMode = (document.getElementById("fTipo").value === "Billete") ? "rect" : "circle";
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        cropImg = img; cropOffsetX = 0; cropOffsetY = 0; cropScale = 1;
-        document.getElementById("cropZoom").value = 1;
-        document.getElementById("cropZoomVal").textContent = "1.0x";
-        updateCropModeUI(); drawCropCanvas(); openModal("cropModal");
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  }
-  function setCropMode(mode) { cropMode = mode; updateCropModeUI(); drawCropCanvas(); }
-  function updateCropModeUI() {
-    document.getElementById("modeCircle").classList.toggle("active", cropMode === "circle");
-    document.getElementById("modeRect").classList.toggle("active", cropMode === "rect");
-  }
-  function getCropBox() {
-    const W = cropCanvas.width, H = cropCanvas.height;
-    if (cropMode === "circle") return { type: "circle", cx: W / 2, cy: H / 2, r: 132 };
-    return { type: "rect", x: (W - 292) / 2, y: (H - 148) / 2, w: 292, h: 148 };
-  }
-  function drawCropCanvas() {
-    if (!cropImg) return;
-    const W = cropCanvas.width, H = cropCanvas.height;
-    cropCtx.clearRect(0, 0, W, H);
-    cropCtx.fillStyle = "#0b0d11"; cropCtx.fillRect(0, 0, W, H);
-    const fit = Math.min(W / cropImg.width, H / cropImg.height);
-    const drawW = cropImg.width * fit * cropScale, drawH = cropImg.height * fit * cropScale;
-    cropCtx.drawImage(cropImg, (W - drawW) / 2 + cropOffsetX, (H - drawH) / 2 + cropOffsetY, drawW, drawH);
-    const box = getCropBox();
-    cropCtx.save();
-    cropCtx.fillStyle = "rgba(0,0,0,0.62)";
-    cropCtx.beginPath(); cropCtx.rect(0, 0, W, H);
-    if (box.type === "circle") cropCtx.arc(box.cx, box.cy, box.r, 0, Math.PI * 2, true);
-    else cropCtx.rect(box.x, box.y, box.w, box.h);
-    cropCtx.fill("evenodd");
-    cropCtx.strokeStyle = "#f59e0b"; cropCtx.lineWidth = 2.5;
-    cropCtx.beginPath();
-    if (box.type === "circle") cropCtx.arc(box.cx, box.cy, box.r, 0, Math.PI * 2);
-    else cropCtx.rect(box.x, box.y, box.w, box.h);
-    cropCtx.stroke(); cropCtx.restore();
-  }
-  function applyCrop() {
-    if (!cropImg) return;
-    const W = cropCanvas.width, H = cropCanvas.height, box = getCropBox();
-    const fit = Math.min(W / cropImg.width, H / cropImg.height);
-    const drawW = cropImg.width * fit * cropScale, drawH = cropImg.height * fit * cropScale;
-    const dx = (W - drawW) / 2 + cropOffsetX, dy = (H - drawH) / 2 + cropOffsetY;
-    const out = document.createElement("canvas"), octx = out.getContext("2d");
-    if (box.type === "circle") {
-      const size = 600, ratio = size / (box.r * 2);
-      out.width = size; out.height = size;
-      octx.fillStyle = "#0b0d11"; octx.fillRect(0, 0, size, size);
-      octx.save(); octx.beginPath(); octx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); octx.clip();
-      octx.drawImage(cropImg, (dx - (box.cx - box.r)) * ratio, (dy - (box.cy - box.r)) * ratio, drawW * ratio, drawH * ratio);
-      octx.restore();
-    } else {
-      const outW = 760, outH = Math.round(outW * (box.h / box.w)), ratio = outW / box.w;
-      out.width = outW; out.height = outH;
-      octx.fillStyle = "#0b0d11"; octx.fillRect(0, 0, outW, outH);
-      octx.drawImage(cropImg, (dx - box.x) * ratio, (dy - box.y) * ratio, drawW * ratio, drawH * ratio);
-    }
-    const dataUrl = out.toDataURL("image/jpeg", 0.78);
-    if (cropSide === "anverso") {
-      currentAnverso = dataUrl;
-      document.getElementById("prevAnverso").src = dataUrl;
-      document.getElementById("prevAnverso").style.display = "block";
-      document.getElementById("txtAnverso").textContent = "Cambiar Anverso";
-    } else {
-      currentReverso = dataUrl;
-      document.getElementById("prevReverso").src = dataUrl;
-      document.getElementById("prevReverso").style.display = "block";
-      document.getElementById("txtReverso").textContent = "Cambiar Reverso";
-    }
-    closeModal("cropModal");
-  }
-  function getPointerPos(ev) {
-    const rect = cropCanvas.getBoundingClientRect();
-    const cx = ev.touches ? ev.touches[0].clientX : ev.clientX;
-    const cy = ev.touches ? ev.touches[0].clientY : ev.clientY;
-    return { x: (cx - rect.left) * (cropCanvas.width / rect.width), y: (cy - rect.top) * (cropCanvas.height / rect.height) };
-  }
-  cropCanvas.addEventListener("mousedown", e => { isDragging = true; const p = getPointerPos(e); dragStartX = p.x - cropOffsetX; dragStartY = p.y - cropOffsetY; });
-  cropCanvas.addEventListener("mousemove", e => { if (!isDragging) return; const p = getPointerPos(e); cropOffsetX = p.x - dragStartX; cropOffsetY = p.y - dragStartY; drawCropCanvas(); });
-  window.addEventListener("mouseup", () => { isDragging = false; });
-  cropCanvas.addEventListener("touchstart", e => { isDragging = true; const p = getPointerPos(e); dragStartX = p.x - cropOffsetX; dragStartY = p.y - cropOffsetY; }, { passive: true });
-  cropCanvas.addEventListener("touchmove", e => { if (!isDragging) return; e.preventDefault(); const p = getPointerPos(e); cropOffsetX = p.x - dragStartX; cropOffsetY = p.y - dragStartY; drawCropCanvas(); }, { passive: false });
-  cropCanvas.addEventListener("touchend", () => { isDragging = false; });
-  document.getElementById("cropZoom").addEventListener("input", e => {
-    cropScale = parseFloat(e.target.value);
-    document.getElementById("cropZoomVal").textContent = cropScale.toFixed(1) + "x";
-    drawCropCanvas();
-  });
 
   function render() {
     renderCategoriesUI();
