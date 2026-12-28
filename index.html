@@ -147,6 +147,15 @@
     }
     .card-title { font-size: 0.88rem; font-weight: 700; line-height: 1.25; }
     .card-sub { font-size: 0.74rem; color: var(--muted); }
+    .card-ruler {
+      font-size: 0.72rem;
+      color: #fbbf24;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
     .card-meta {
       margin-top: auto; padding-top: 6px; display: flex; justify-content: space-between;
       font-size: 0.7rem; color: #cbd5e1; border-top: 1px solid rgba(255,255,255,0.06); gap: 4px;
@@ -1448,6 +1457,7 @@ Devuelve ÚNICAMENTE un JSON válido en español con este formato:
           <span class="card-badge">${escapeHtml(i.tipo || "Moneda")}</span>
           <div class="card-title">${escapeHtml(i.denominacion || "Sin título")}</div>
           <div class="card-sub">${escapeHtml(i.pais || "")} ${i.anio ? "· " + escapeHtml(i.anio) : ""}</div>
+          ${i.emperador ? `<div class="card-ruler">👑 ${escapeHtml(i.emperador)}</div>` : ""}
           <div class="card-meta"><span>${escapeHtml(i.referencia || "—")}</span><span>${escapeHtml(i.conservacion || "")}${i.precio ? " · " + escapeHtml(i.precio) + "€" : ""}</span></div>
         </div>
       </div>
