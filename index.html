@@ -1,0 +1,1388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mi Numismática</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #181c24;
+      --card-hover: #212631;
+      --border: #2a3140;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-dark: #d97706;
+      --ai: #8b5cf6;
+      --ai-dark: #7c3aed;
+      --numista: #2563eb;
+      --numista-dark: #1d4ed8;
+      --danger: #ef4444;
+      --ok: #22c55e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 96px;
+      min-height: 100vh;
+    }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(15, 17, 21, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+    .header-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .brand h1 { font-size: 1.08rem; font-weight: 700; color: var(--accent); white-space: nowrap; }
+    .status {
+      font-size: 0.7rem; padding: 3px 8px; border-radius: 999px;
+      background: #1e293b; color: var(--muted); display: inline-flex; align-items: center; gap: 5px;
+      white-space: nowrap;
+    }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+    .status.ok .status-dot { background: var(--ok); }
+    .status.sync .status-dot { background: var(--accent); animation: pulse 1s infinite; }
+    .status.err .status-dot { background: var(--danger); }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    .header-actions { display: flex; gap: 6px; }
+    .icon-btn {
+      background: var(--card); border: 1px solid var(--border); color: var(--text);
+      width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: 1rem;
+    }
+    .icon-btn.ai-btn { border-color: rgba(139, 92, 246, 0.55); background: rgba(139, 92, 246, 0.16); }
+    .icon-btn:active { background: var(--card-hover); }
+
+    .stats {
+      display: flex; gap: 6px; overflow-x: auto; padding: 12px 16px 6px; scrollbar-width: none;
+    }
+    .stats::-webkit-scrollbar { display: none; }
+    .stat-box {
+      flex: 1; min-width: 78px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 6px; text-align: center;
+    }
+    .stat-box.highlight { border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.08); }
+    .stat-num { font-size: 1rem; font-weight: 700; color: var(--accent); white-space: nowrap; }
+    .stat-lbl { font-size: 0.65rem; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .controls { padding: 8px 16px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .search-input {
+      width: 100%; background: var(--card); border: 1px solid var(--border); color: var(--text);
+      padding: 10px 14px; border-radius: 12px; font-size: 0.94rem; outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); }
+
+    .filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .filter-select {
+      width: 100%; background: var(--card); border: 1px solid var(--border); color: var(--text);
+      padding: 8px 10px; border-radius: 10px; font-size: 0.82rem;
+    }
+
+    .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab {
+      background: var(--card); border: 1px solid var(--border); color: var(--muted);
+      padding: 7px 14px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+      white-space: nowrap; cursor: pointer;
+    }
+    .tab.active { background: var(--accent); color: #0f1115; border-color: var(--accent); }
+
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 12px; padding: 0 16px;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      overflow: hidden; cursor: pointer; display: flex; flex-direction: column;
+      transition: transform 0.12s, border-color 0.12s;
+    }
+    .card:active { transform: scale(0.98); border-color: var(--accent); }
+    .card-img {
+      width: 100%; aspect-ratio: 1 / 1; background: #0b0d11;
+      display: flex; align-items: center; justify-content: center;
+      color: #334155; font-size: 2rem; overflow: hidden;
+    }
+    .card-img img { width: 100%; height: 100%; object-fit: contain; }
+    .card-body { padding: 10px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .card-badge {
+      display: inline-block; align-self: flex-start; font-size: 0.64rem; font-weight: 700;
+      padding: 2px 6px; border-radius: 6px; background: rgba(245, 158, 11, 0.15); color: var(--accent);
+      text-transform: uppercase;
+    }
+    .card-title { font-size: 0.88rem; font-weight: 700; line-height: 1.25; }
+    .card-sub { font-size: 0.74rem; color: var(--muted); }
+    .card-meta {
+      margin-top: auto; padding-top: 6px; display: flex; justify-content: space-between;
+      font-size: 0.7rem; color: #cbd5e1; border-top: 1px solid rgba(255,255,255,0.06); gap: 4px;
+    }
+
+    .load-more-wrap { grid-column: 1 / -1; text-align: center; padding: 14px 0 8px; }
+    .load-more-btn {
+      background: var(--card); border: 1px solid var(--accent); color: var(--accent);
+      padding: 10px 22px; border-radius: 999px; font-weight: 700; font-size: 0.85rem; cursor: pointer;
+    }
+
+    .empty { grid-column: 1 / -1; text-align: center; padding: 50px 20px; color: var(--muted); }
+    .empty button {
+      margin-top: 14px; background: var(--accent); color: #0f1115; border: none;
+      padding: 10px 18px; border-radius: 10px; font-weight: 700; cursor: pointer;
+    }
+
+    .fab {
+      position: fixed; right: 18px; bottom: 20px; z-index: 30;
+      width: 58px; height: 58px; border-radius: 50%; border: none;
+      background: var(--accent); color: #0f1115; font-size: 1.9rem; font-weight: 700;
+      box-shadow: 0 8px 24px rgba(245, 158, 11, 0.35); cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .fab:active { background: var(--accent-dark); transform: scale(0.95); }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.8);
+      display: none; align-items: flex-end; justify-content: center; padding: 0;
+    }
+    .modal-backdrop.open { display: flex; }
+    @media (min-width: 640px) {
+      .modal-backdrop { align-items: center; padding: 20px; }
+      .modal { border-radius: 18px !important; max-height: 90vh !important; }
+    }
+    .modal {
+      background: var(--card); width: 100%; max-width: 560px; max-height: 92vh;
+      border-radius: 20px 20px 0 0; overflow-y: auto; border: 1px solid var(--border);
+      display: flex; flex-direction: column;
+    }
+    .modal-header {
+      position: sticky; top: 0; background: var(--card); z-index: 5;
+      padding: 14px 18px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .modal-header h2 { font-size: 1.05rem; color: var(--accent); }
+    .modal-content { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .full { grid-column: 1 / -1; }
+    label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      padding: 10px 12px; border-radius: 10px; font-size: 0.92rem; font-family: inherit;
+    }
+    textarea { min-height: 70px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+
+    .photo-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .photo-box {
+      background: var(--bg); border: 1px dashed var(--border); border-radius: 12px;
+      padding: 10px; text-align: center; cursor: pointer; position: relative; min-height: 110px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+      overflow: hidden;
+    }
+    .photo-box img { max-width: 100%; max-height: 120px; border-radius: 8px; object-fit: contain; }
+    .photo-box span { font-size: 0.76rem; color: var(--muted); }
+    .photo-box input[type="file"] { display: none; }
+
+    .btn-row { display: flex; gap: 8px; margin-top: 4px; }
+    .btn {
+      flex: 1; padding: 11px 10px; border-radius: 10px; border: none; font-weight: 700;
+      font-size: 0.86rem; cursor: pointer; text-align: center;
+    }
+    .btn-primary { background: var(--accent); color: #0f1115; }
+    .btn-ai {
+      background: linear-gradient(135deg, var(--ai), var(--ai-dark)); color: #fff;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-numista {
+      background: linear-gradient(135deg, var(--numista), var(--numista-dark)); color: #fff;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-copy {
+      background: rgba(37, 99, 235, 0.18); color: #60a5fa; border: 1px solid rgba(37, 99, 235, 0.4);
+    }
+    .btn-ai:disabled, .btn-numista:disabled { opacity: 0.6; cursor: wait; }
+    .btn-secondary { background: #262e3d; color: var(--text); }
+    .btn-danger { background: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.35); }
+
+    .detail-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .detail-photos img {
+      width: 100%; aspect-ratio: 1 / 1; object-fit: contain; border-radius: 12px;
+      background: #0b0d11; border: 1px solid var(--border);
+    }
+    .detail-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .detail-item { background: var(--bg); padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border); }
+    .detail-item .k { font-size: 0.66rem; color: var(--muted); text-transform: uppercase; }
+    .detail-item .v { font-size: 0.88rem; font-weight: 600; margin-top: 2px; word-break: break-word; }
+
+    #cropModal { z-index: 80; }
+    #numistaModal { z-index: 70; }
+    .crop-stage {
+      width: 100%; background: #000; border-radius: 14px; overflow: hidden;
+      touch-action: none; display: flex; align-items: center; justify-content: center;
+      border: 1px solid var(--border);
+    }
+    #cropCanvas { display: block; width: 100%; max-width: 340px; height: auto; cursor: grab; }
+    #cropCanvas:active { cursor: grabbing; }
+    .crop-mode-row { display: flex; gap: 8px; }
+    .crop-mode-btn {
+      flex: 1; padding: 8px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--muted); font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    }
+    .crop-mode-btn.active { background: var(--accent); color: #0f1115; border-color: var(--accent); }
+    .crop-zoom-row { display: flex; align-items: center; gap: 10px; font-size: 0.8rem; color: var(--muted); }
+    .crop-zoom-row input[type="range"] { flex: 1; accent-color: var(--accent); padding: 0; }
+
+    .scan-result {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+      font-size: 0.86rem; line-height: 1.45;
+    }
+    .scan-badge {
+      display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .scan-badge.have { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
+    .scan-badge.missing { background: rgba(245, 158, 11, 0.2); color: var(--accent); }
+
+    .numista-item {
+      display: flex; gap: 10px; align-items: center; background: var(--bg);
+      border: 1px solid var(--border); border-radius: 12px; padding: 8px; cursor: pointer;
+    }
+    .numista-item:active { border-color: var(--numista); }
+    .numista-item img { width: 52px; height: 52px; object-fit: contain; border-radius: 6px; background: #000; flex-shrink: 0; }
+    .numista-item-info { flex: 1; min-width: 0; }
+    .numista-item-title { font-size: 0.86rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .numista-item-sub { font-size: 0.74rem; color: var(--muted); }
+
+    .toast {
+      position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%);
+      background: #1e293b; color: var(--text); padding: 10px 16px; border-radius: 999px;
+      border: 1px solid var(--accent); font-size: 0.84rem; z-index: 100;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s; max-width: 90vw; text-align: center;
+    }
+    .toast.show { opacity: 1; }
+    .hint { font-size: 0.72rem; color: var(--muted); line-height: 1.35; margin-top: 4px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <div class="brand">
+      <h1>🪙 Mi Numismática</h1>
+      <div id="syncStatus" class="status"><span class="status-dot"></span><span id="syncText">Cargando...</span></div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn ai-btn" id="btnScan" title="¿Ya la tengo? (Buscar por foto con IA)">📷</button>
+      <button class="icon-btn" id="btnSync" title="Sincronizar ahora">↻</button>
+      <button class="icon-btn" id="btnSettings" title="Ajustes, IA, Numista y CSV">⚙</button>
+    </div>
+  </div>
+</header>
+
+<section class="stats" id="statsBar"></section>
+
+<section class="controls">
+  <input id="searchInput" class="search-input" type="search" placeholder="Buscar por país, año, KM#, RIC, Pick, emperador, ceca..." />
+  <div class="filter-row">
+    <select id="countryFilter" class="filter-select" onchange="visibleCount=PAGE_SIZE; render();">
+      <option value="">🌍 Todos los países</option>
+    </select>
+    <select id="sortSelect" class="filter-select" onchange="visibleCount=PAGE_SIZE; render();">
+      <option value="recent">🕒 Más recientes</option>
+      <option value="km_asc">🔢 Ref. / KM# (menor → mayor)</option>
+      <option value="km_desc">🔢 Ref. / KM# (mayor → menor)</option>
+      <option value="anio_asc">📅 Año (antiguo → nuevo)</option>
+      <option value="anio_desc">📅 Año (nuevo → antiguo)</option>
+      <option value="pais_asc">🌍 País (A → Z)</option>
+      <option value="valor_desc">💶 Valor (mayor → menor)</option>
+      <option value="peso_desc">⚖️ Peso (mayor → menor)</option>
+    </select>
+  </div>
+  <div class="tabs" id="tabs"></div>
+</section>
+
+<main class="grid" id="grid"></main>
+
+<button class="fab" id="btnAdd" title="Añadir pieza">+</button>
+
+<!-- Lista desplegable de autocompletado de países -->
+<datalist id="countriesList"></datalist>
+
+<!-- Modal Formulario Añadir / Editar -->
+<div class="modal-backdrop" id="formModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="formTitle">Nueva pieza</h2>
+      <button class="icon-btn" onclick="closeModal('formModal')">✕</button>
+    </div>
+    <form class="modal-content" id="itemForm">
+      <input type="hidden" id="fId" />
+
+      <div class="photo-row">
+        <label class="photo-box" id="boxAnverso">
+          <img id="prevAnverso" style="display:none" />
+          <span id="txtAnverso">📷 Foto Anverso</span>
+          <input type="file" accept="image/*" capture="environment" onchange="handleImage(event, 'anverso')" />
+        </label>
+        <label class="photo-box" id="boxReverso">
+          <img id="prevReverso" style="display:none" />
+          <span id="txtReverso">📷 Foto Reverso</span>
+          <input type="file" accept="image/*" capture="environment" onchange="handleImage(event, 'reverso')" />
+        </label>
+      </div>
+
+      <div class="btn-row" style="margin-top:0;">
+        <button type="button" class="btn btn-ai" id="btnAiFill" onclick="autocompleteWithAI()">
+          ✨ IA (solo vacíos)
+        </button>
+        <button type="button" class="btn btn-numista" onclick="openNumistaModal()">
+          📚 Numista
+        </button>
+      </div>
+      <div class="hint" style="margin-top:-6px;text-align:center;">La IA solo rellenará los campos que estén en blanco (no borra lo que ya tienes escrito).</div>
+
+      <div class="form-grid">
+        <div>
+          <label>Tipo / Categoría</label>
+          <select id="fTipo" onchange="onTipoChange(this)"></select>
+        </div>
+        <div>
+          <label>País / Imperio</label>
+          <input id="fPais" list="countriesList" autocomplete="off" required placeholder="Ej: España (escribe para filtrar)" />
+        </div>
+        <div class="full">
+          <label>Denominación / Pieza</label>
+          <input id="fDenominacion" required placeholder="Ej: 2 Reales / Denario / 100 Pesetas" />
+        </div>
+        <div>
+          <label>Año / Época</label>
+          <input id="fAnio" placeholder="Ej: 1796" />
+        </div>
+        <div>
+          <label>Ref. (KM# / RIC / Pick)</label>
+          <input id="fReferencia" placeholder="Ej: KM# 426" />
+        </div>
+        <div>
+          <label>Ceca</label>
+          <input id="fCeca" placeholder="Ej: Segovia / Roma" />
+        </div>
+        <div>
+          <label>Emperador / Monarca / Pte.</label>
+          <input id="fEmperador" placeholder="Ej: Carlos IV / Trajano" />
+        </div>
+        <div>
+          <label>Peso (g)</label>
+          <input id="fPeso" type="text" inputmode="decimal" placeholder="Ej: 4.8" />
+        </div>
+        <div>
+          <label>Conservación</label>
+          <select id="fConservacion">
+            <option value="">—</option>
+            <option value="SC">SC</option>
+            <option value="EBC+">EBC+</option>
+            <option value="EBC">EBC</option>
+            <option value="MBC+">MBC+</option>
+            <option value="MBC">MBC</option>
+            <option value="MBC-">MBC-</option>
+            <option value="BC+">BC+</option>
+            <option value="BC">BC</option>
+            <option value="RC">RC</option>
+          </select>
+        </div>
+        <div>
+          <label>Material / Metal</label>
+          <input id="fMaterial" placeholder="Ej: Plata, Bronce, Papel" />
+        </div>
+        <div>
+          <label>Diámetro / Tamaño (mm)</label>
+          <input id="fDiametro" type="text" inputmode="decimal" placeholder="Ej: 27.5 o 120 x 64" />
+        </div>
+        <div class="full">
+          <label>Precio compra / valor (€)</label>
+          <input id="fPrecio" type="text" inputmode="decimal" placeholder="Ej: 45" />
+        </div>
+        <div class="full">
+          <label>Notas</label>
+          <textarea id="fNotas" placeholder="Pátina, procedencia, detalles..."></textarea>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('formModal')">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="btnSave">Guardar en la nube</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Buscar en Numista -->
+<div class="modal-backdrop" id="numistaModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>📚 Buscar en catálogo Numista</h2>
+      <button class="icon-btn" onclick="closeModal('numistaModal')">✕</button>
+    </div>
+    <div class="modal-content">
+      <div style="display:flex;gap:8px;">
+        <input id="numistaQuery" type="search" placeholder="Ej: 2 reales 1754 sevilla, 5 pesetas 1871..." />
+        <button type="button" class="btn btn-numista" style="flex:0 0 auto;padding:0 16px;" onclick="searchNumista()">Buscar</button>
+      </div>
+      <div class="hint">Toca una pieza del catálogo para rellenar sus datos oficiales manteniendo <b>tus propias fotos</b>.</div>
+      <div id="numistaResults" style="display:flex;flex-direction:column;gap:8px;margin-top:4px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Escáner IA ¿Ya la tengo? -->
+<div class="modal-backdrop" id="scanModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>📷 ¿Ya la tengo? (IA)</h2>
+      <button class="icon-btn" onclick="closeModal('scanModal')">✕</button>
+    </div>
+    <div class="modal-content">
+      <label class="photo-box" style="min-height:150px;">
+        <img id="scanPreview" style="display:none;max-height:170px;" />
+        <span id="scanPromptTxt">Toca para hacer foto o elegir imagen</span>
+        <input type="file" accept="image/*" capture="environment" onchange="handleScanImage(event)" />
+      </label>
+      <button type="button" class="btn btn-ai" id="btnRunScan" onclick="runAiScan()">🔍 Identificar y buscar en mi colección</button>
+      <div id="scanOutput"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Recortador de Foto -->
+<div class="modal-backdrop" id="cropModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Encuadrar foto</h2>
+      <button class="icon-btn" onclick="closeModal('cropModal')">✕</button>
+    </div>
+    <div class="modal-content">
+      <div class="crop-mode-row">
+        <button type="button" class="crop-mode-btn active" id="modeCircle" onclick="setCropMode('circle')">⭕ Círculo (Moneda)</button>
+        <button type="button" class="crop-mode-btn" id="modeRect" onclick="setCropMode('rect')">▭ Rectángulo (Billete)</button>
+      </div>
+      <div class="crop-stage">
+        <canvas id="cropCanvas" width="320" height="320"></canvas>
+      </div>
+      <div class="crop-zoom-row">
+        <span>🔍</span>
+        <input type="range" id="cropZoom" min="0.5" max="4" step="0.02" value="1" />
+        <span id="cropZoomVal">1.0x</span>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('cropModal')">Cancelar</button>
+        <button type="button" class="btn btn-primary" onclick="applyCrop()">Recortar y usar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Detalle -->
+<div class="modal-backdrop" id="detailModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="detailTitle">Detalle</h2>
+      <button class="icon-btn" onclick="closeModal('detailModal')">✕</button>
+    </div>
+    <div class="modal-content" id="detailContent"></div>
+  </div>
+</div>
+
+<!-- Modal Ajustes -->
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Ajustes, IA, Numista y Copias</h2>
+      <button class="icon-btn" onclick="closeModal('settingsModal')">✕</button>
+    </div>
+    <div class="modal-content">
+      <div>
+        <label>URL de Google Apps Script</label>
+        <input id="apiUrlInput" type="url" />
+      </div>
+      <div>
+        <label>Clave API de Gemini (modelo gemini-3.5-flash-lite)</label>
+        <input id="geminiKeyInput" type="password" placeholder="AQ... o AIza..." />
+        <div class="hint">Gratis en <b>aistudio.google.com</b>.</div>
+      </div>
+      <div>
+        <label>Clave API de Numista (para 📚 catálogo mundial)</label>
+        <input id="numistaKeyInput" type="password" placeholder="Tu clave de Numista..." />
+        <div class="hint">Gratis para uso personal en <b>en.numista.com/api/</b>.</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btnSaveSettings">Guardar ajustes y sincronizar</button>
+      </div>
+      <hr style="border:none;border-top:1px solid var(--border);margin:6px 0;" />
+      <label>Importar desde Colnect (CSV)</label>
+      <label class="btn btn-secondary" style="margin:0;cursor:pointer;">
+        📥 Importar CSV de Colnect (en local)
+        <input type="file" accept=".csv,.txt" style="display:none" onchange="importColnectCsv(event)" />
+      </label>
+      <button type="button" class="btn btn-danger" onclick="clearLocalOnly()">🗑 Vaciar caché local antes de reimportar</button>
+      <div class="hint">Lee automáticamente: Nombre, País, Fecha emisión, Código de catálogo, Composición, <b>Peso, Diámetro / Tamaño, Espesor × altura (billetes), Ceca</b> y Descripción.</div>
+      <hr style="border:none;border-top:1px solid var(--border);margin:6px 0;" />
+      <label>Copia de seguridad CSV propia</label>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="btnExportCsv">⬇ Exportar CSV</button>
+        <label class="btn btn-secondary" style="margin:0;cursor:pointer;">
+          ⬆ Importar CSV
+          <input type="file" accept=".csv" style="display:none" onchange="importCsv(event)" />
+        </label>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbywPF-Z01hYa9Yb8PmkLvzEyTKcz1F9WQfYqvsuBiE20rACOyp--X9baF2g3vD1Q-CROQ/exec";
+  const GEMINI_MODEL = "gemini-3.5-flash-lite";
+  const STORAGE_KEY = "numismatica_items_v2";
+  const URL_KEY = "numismatica_api_url";
+  const GEMINI_KEY = "numismatica_gemini_key";
+  const NUMISTA_KEY = "numismatica_numista_key";
+  const CATS_KEY = "numismatica_categories_v1";
+  const DEFAULT_CATEGORIES = ["Moneda", "Romana", "Billete", "Ponderal"];
+  const PAGE_SIZE = 60;
+
+  const WORLD_COUNTRIES = [
+    "Afganistán","Albania","Alemania","Alemania, República Democrática (RDA)","Alemania, República Federal (RFA)",
+    "Andorra","Angola","Antillas Holandesas","Arabia Saudita","Argelia","Argentina","Armenia","Aruba",
+    "Australia","Austria","Azerbaiyán","Bahamas","Bangladés","Barbados","Baréin","Bélgica","Belice","Benín",
+    "Bielorrusia","Birmania (Myanmar)","Bolivia","Bosnia y Herzegovina","Botsuana","Brasil","Brunéi","Bulgaria",
+    "Burkina Faso","Burundi","Bután","Cabo Verde","Camboya","Camerún","Canadá","Catar","Chad","Checoslovaquia",
+    "Chile","China","China, República Popular","Chipre","Ciudad del Vaticano","Colombia","Comoras","Corea del Norte",
+    "Corea del Sur","Costa de Marfil","Costa Rica","Croacia","Cuba","Dinamarca","Dominica","Ecuador","Egipto",
+    "El Salvador","Emiratos Árabes Unidos","Eritrea","Eslovaquia","Eslovenia","España","Estados Unidos de América",
+    "Estonia","Etiopía","Filipinas","Finlandia","Fiyi","Francia","Gabón","Gambia","Georgia","Ghana","Gibraltar",
+    "Grecia","Guatemala","Guinea","Guinea Ecuatorial","Guyana","Haití","Honduras","Hong Kong","Hungría","Imperio Alemán",
+    "Imperio Austro-Húngaro","Imperio Bizantino","Imperio Otomano","Imperio Romano","India","Indonesia","Irak","Irán",
+    "Irlanda","Islandia","Israel","Italia","Jamaica","Japón","Jordania","Kazajistán","Kenia","Kirguistán","Kuwait",
+    "Laos","Lesoto","Letonia","Líbano","Liberia","Libia","Liechtenstein","Lituania","Luxemburgo","Macao",
+    "Macedonia del Norte","Madagascar","Malasia","Malaui","Maldivas","Malí","Malta","Marruecos","Mauricio",
+    "Mauritania","México","Moldavia","Mónaco","Mongolia","Montenegro","Mozambique","Namibia","Nepal","Nicaragua",
+    "Níger","Nigeria","Noruega","Nueva Zelanda","Omán","Países Bajos","Pakistán","Panamá","Papúa Nueva Guinea",
+    "Paraguay","Perú","Polonia","Portugal","Puerto Rico","Reino Unido","República Centroafricana","República Checa",
+    "República del Congo","República Democrática del Congo","República Dominicana","Rumanía","Rusia","Ruanda",
+    "Samoa","San Marino","Senegal","Serbia","Seychelles","Sierra Leona","Singapur","Siria","Somalia","Sri Lanka",
+    "Sudáfrica","Sudán","Suecia","Suiza","Surinam","Tailandia","Taiwán","Tanzania","Tayikistán","Togo",
+    "Transnistria","Trinidad y Tobago","Túnez","Turkmenistán","Turquía","Ucrania","Uganda","Unión Soviética (URSS)",
+    "Uruguay","Uzbekistán","Venezuela","Vietnam","Yemen","Yugoslavia","Zaire","Zambia","Zimbabue"
+  ];
+
+  let items = [];
+  let activeType = "Todas";
+  let lastValidTipo = "Moneda";
+  let visibleCount = PAGE_SIZE;
+  let currentAnverso = "";
+  let currentReverso = "";
+  let scanDataUrl = "";
+  let lastScanInfo = null;
+  let isDuplicating = false;
+
+  let cropImg = null, cropSide = "anverso", cropMode = "circle", cropScale = 1, cropOffsetX = 0, cropOffsetY = 0;
+  let isDragging = false, dragStartX = 0, dragStartY = 0;
+  const cropCanvas = document.getElementById("cropCanvas");
+  const cropCtx = cropCanvas.getContext("2d");
+
+  function getApiUrl() { return localStorage.getItem(URL_KEY) || DEFAULT_API_URL; }
+  function getGeminiKey() { return (localStorage.getItem(GEMINI_KEY) || "").trim(); }
+  function getNumistaKey() { return (localStorage.getItem(NUMISTA_KEY) || "").trim(); }
+
+  function parseNum(v) {
+    if (v === undefined || v === null || v === "") return NaN;
+    return parseFloat(String(v).replace(",", ".").replace(/[^0-9.\-]/g, ""));
+  }
+  function cleanYear(v) {
+    const m = String(v || "").match(/\d{3,4}/);
+    return m ? parseInt(m[0], 10) : 99999;
+  }
+  function extractKmKey(ref) {
+    const s = String(ref || "").trim();
+    if (!s) return { num: 9999999, str: "" };
+    let m = s.match(/km[#\s]*([0-9]+(?:\.[0-9]+)?)/i);
+    if (m) return { num: parseFloat(m[1]), str: s };
+    m = s.match(/(?:p-|ric[#\s]*)([0-9]+(?:\.[0-9]+)?)/i);
+    if (m) return { num: parseFloat(m[1]), str: s };
+    m = s.match(/([0-9]+(?:\.[0-9]+)?)/);
+    if (m) return { num: parseFloat(m[1]), str: s };
+    return { num: 9999999, str: s };
+  }
+
+  function clearLocalOnly() {
+    if (!confirm("¿Vaciar solo la caché local de este navegador? (No borra nada de Google Sheets).")) return;
+    items = [];
+    saveLocal();
+    render();
+    showToast("Caché local vaciada. Ya puedes reimportar tus CSV.");
+  }
+
+  function getCategories() {
+    let saved = [];
+    try { saved = JSON.parse(localStorage.getItem(CATS_KEY) || "[]"); } catch {}
+    const set = new Set([...DEFAULT_CATEGORIES, ...saved]);
+    items.forEach(i => { if (i.tipo && String(i.tipo).trim()) set.add(String(i.tipo).trim()); });
+    return Array.from(set);
+  }
+  function addCategory(name) {
+    const clean = name.trim();
+    if (!clean) return null;
+    let saved = [];
+    try { saved = JSON.parse(localStorage.getItem(CATS_KEY) || "[]"); } catch {}
+    if (!DEFAULT_CATEGORIES.includes(clean) && !saved.includes(clean)) {
+      saved.push(clean);
+      localStorage.setItem(CATS_KEY, JSON.stringify(saved));
+    }
+    return clean;
+  }
+  function populateTipoSelect(selectedValue = "Moneda") {
+    const cats = getCategories();
+    const sel = document.getElementById("fTipo");
+    sel.innerHTML = cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("")
+      + `<option value="__NEW__">+ Nueva categoría...</option>`;
+    sel.value = cats.includes(selectedValue) ? selectedValue : cats[0];
+    lastValidTipo = sel.value;
+  }
+  function onTipoChange(sel) {
+    if (sel.value === "__NEW__") {
+      const name = prompt("Nombre de la nueva categoría (ej: Arqueología, Medalla, Ficha):");
+      if (name && name.trim()) {
+        const added = addCategory(name);
+        populateTipoSelect(added);
+        renderCategoriesUI();
+        showToast(`Categoría "${added}" creada`);
+      } else sel.value = lastValidTipo;
+    } else lastValidTipo = sel.value;
+  }
+
+  function renderCategoriesUI() {
+    const cats = getCategories();
+    const totalVal = items.reduce((acc, i) => {
+      const n = parseNum(i.precio);
+      return acc + (isNaN(n) ? 0 : n);
+    }, 0);
+
+    document.getElementById("statsBar").innerHTML =
+      `<div class="stat-box highlight"><div class="stat-num">${totalVal.toFixed(0)} €</div><div class="stat-lbl">Valor est.</div></div>` +
+      `<div class="stat-box"><div class="stat-num">${items.length}</div><div class="stat-lbl">Total</div></div>` +
+      cats.map(c => `<div class="stat-box"><div class="stat-num">${items.filter(i => i.tipo === c).length}</div><div class="stat-lbl">${escapeHtml(c)}</div></div>`).join("");
+
+    const tabs = document.getElementById("tabs");
+    if (activeType !== "Todas" && !cats.includes(activeType)) activeType = "Todas";
+    tabs.innerHTML = [`<button class="tab ${activeType === 'Todas' ? 'active' : ''}" data-type="Todas">Todas</button>`]
+      .concat(cats.map(c => `<button class="tab ${activeType === c ? 'active' : ''}" data-type="${escapeHtml(c)}">${escapeHtml(c)}</button>`))
+      .join("");
+
+    const cf = document.getElementById("countryFilter");
+    const curCountry = cf.value;
+    const collectionCountries = Array.from(new Set(items.map(i => (i.pais || "").trim()).filter(Boolean))).sort((a,b) => a.localeCompare(b, "es"));
+    cf.innerHTML = `<option value="">🌍 Todos los países</option>` +
+      collectionCountries.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
+    if (collectionCountries.includes(curCountry)) cf.value = curCountry;
+
+    const dl = document.getElementById("countriesList");
+    const allCountries = Array.from(new Set([...WORLD_COUNTRIES, ...collectionCountries])).sort((a,b) => a.localeCompare(b, "es"));
+    dl.innerHTML = allCountries.map(p => `<option value="${escapeHtml(p)}"></option>`).join("");
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg; t.classList.add("show");
+    setTimeout(() => t.classList.remove("show"), 3200);
+  }
+  function setStatus(state, text) {
+    document.getElementById("syncStatus").className = "status " + state;
+    document.getElementById("syncText").textContent = text;
+  }
+  function loadLocal() {
+    try { const raw = localStorage.getItem(STORAGE_KEY); items = raw ? JSON.parse(raw) : []; } catch { items = []; }
+    render();
+  }
+  function saveLocal() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); }
+    catch { showToast("Memoria local llena: tus datos siguen seguros en Google Sheets"); }
+  }
+  async function syncFromCloud() {
+    setStatus("sync", "Sincronizando...");
+    try {
+      const res = await fetch(getApiUrl());
+      const data = await res.json();
+      if (data && data.ok && Array.isArray(data.items)) {
+        items = data.items; saveLocal(); visibleCount = PAGE_SIZE; render();
+        setStatus("ok", "Sincronizado");
+      } else setStatus("err", "Error datos");
+    } catch { setStatus("err", "Sin conexión"); }
+  }
+
+  // --- API de Numista ---
+  function openNumistaModal() {
+    if (!getNumistaKey()) {
+      showToast("Añade primero tu clave API de Numista en Ajustes (⚙)");
+      openModal("settingsModal");
+      return;
+    }
+    const preset = [document.getElementById("fDenominacion").value, document.getElementById("fPais").value, document.getElementById("fAnio").value].filter(Boolean).join(" ");
+    document.getElementById("numistaQuery").value = preset;
+    openModal("numistaModal");
+  }
+
+  async function searchNumista() {
+    const key = getNumistaKey();
+    const q = document.getElementById("numistaQuery").value.trim();
+    const box = document.getElementById("numistaResults");
+    if (!q) { showToast("Escribe un país, valor o año"); return; }
+    box.innerHTML = `<div class="hint">Buscando en Numista...</div>`;
+    try {
+      const res = await fetch(`https://api.numista.com/api/v3/types?q=${encodeURIComponent(q)}&lang=es&count=15`, {
+        headers: { "Numista-API-Key": key }
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status} (revisa tu clave API)`);
+      const data = await res.json();
+      const list = data.types || [];
+      if (!list.length) { box.innerHTML = `<div class="hint">Sin resultados para "${escapeHtml(q)}".</div>`; return; }
+      box.innerHTML = list.map(t => `
+        <div class="numista-item" onclick="selectNumistaType(${t.id})">
+          ${t.obverse_thumbnail ? `<img src="${t.obverse_thumbnail}" />` : `<div style="width:52px;height:52px;background:#000;border-radius:6px;display:flex;align-items:center;justify-content:center;">🪙</div>`}
+          <div class="numista-item-info">
+            <div class="numista-item-title">${escapeHtml(t.title || "")}</div>
+            <div class="numista-item-sub">${escapeHtml(t.issuer?.name || "")} ${t.min_year ? "· " + t.min_year + (t.max_year && t.max_year !== t.min_year ? "–" + t.max_year : "") : ""}</div>
+          </div>
+        </div>
+      `).join("");
+    } catch (err) {
+      box.innerHTML = `<div class="scan-result">Error Numista: ${escapeHtml(err.message)}. (Si ves un error de red/CORS en el PC, avísame y lo pasamos por tu Apps Script).</div>`;
+    }
+  }
+
+  async function selectNumistaType(id) {
+    const key = getNumistaKey();
+    showToast("Descargando ficha oficial...");
+    try {
+      const res = await fetch(`https://api.numista.com/api/v3/types/${id}?lang=es`, {
+        headers: { "Numista-API-Key": key }
+      });
+      const d = await res.json();
+      if (d.category === "banknote") populateTipoSelect("Billete");
+      else populateTipoSelect("Moneda");
+      if (d.issuer?.name) document.getElementById("fPais").value = d.issuer.name;
+      if (d.title) document.getElementById("fDenominacion").value = d.title;
+      if (d.min_year) document.getElementById("fAnio").value = d.max_year && d.max_year !== d.min_year ? `${d.min_year}-${d.max_year}` : String(d.min_year);
+      if (d.references?.length) {
+        const ref = d.references[0];
+        document.getElementById("fReferencia").value = `${ref.catalogue?.code || ""} ${ref.number || ""}`.trim();
+      }
+      if (d.composition?.text) document.getElementById("fMaterial").value = d.composition.text;
+      if (d.weight && !document.getElementById("fPeso").value) document.getElementById("fPeso").value = String(d.weight);
+      if (d.size) document.getElementById("fDiametro").value = String(d.size);
+      if (d.ruler?.length) document.getElementById("fEmperador").value = d.ruler.map(r => r.name).join(", ");
+      const notes = [d.obverse?.description, d.reverse?.description].filter(Boolean).join(" | ");
+      if (notes) document.getElementById("fNotas").value = notes;
+      closeModal("numistaModal");
+      showToast("📚 Datos de Numista cargados");
+    } catch (err) {
+      showToast("Error al leer ficha: " + err.message);
+    }
+  }
+
+  // --- Gemini IA (SOLO RELLENA CAMPOS VACÍOS) ---
+  async function callGeminiJson(promptText, base64Images) {
+    const apiKey = getGeminiKey();
+    if (!apiKey) {
+      showToast("Añade primero tu clave API de Gemini en Ajustes (⚙)");
+      openModal("settingsModal");
+      return null;
+    }
+    const parts = [{ text: promptText }];
+    base64Images.forEach(dataUrl => {
+      const [meta, b64] = dataUrl.split(",");
+      const mime = (meta.match(/:(.*?);/) || [])[1] || "image/jpeg";
+      parts.push({ inline_data: { mime_type: mime, data: b64 } });
+    });
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json" } })
+    });
+    const json = await res.json();
+    if (json.error) throw new Error(json.error.message || "Error de la API");
+    return JSON.parse(json.candidates?.[0]?.content?.parts?.[0]?.text || "");
+  }
+
+  function setIfEmpty(elId, val) {
+    if (val === undefined || val === null) return false;
+    const clean = String(val).trim();
+    if (!clean) return false;
+    const el = document.getElementById(elId);
+    if (!el || String(el.value || "").trim() !== "") return false;
+    el.value = clean;
+    return true;
+  }
+
+  async function autocompleteWithAI() {
+    const imgs = [currentAnverso, currentReverso].filter(src => src && src.startsWith("data:image"));
+    if (!imgs.length) { showToast("Sube al menos la foto de anverso antes de usar la IA"); return; }
+
+    const btn = document.getElementById("btnAiFill");
+    btn.disabled = true; btn.textContent = "⏳ Analizando...";
+
+    const cats = getCategories().join(", ");
+    const ctx = [
+      document.getElementById("fPais").value ? `País: ${document.getElementById("fPais").value}` : "",
+      document.getElementById("fDenominacion").value ? `Denominación: ${document.getElementById("fDenominacion").value}` : "",
+      document.getElementById("fAnio").value ? `Año: ${document.getElementById("fAnio").value}` : "",
+      document.getElementById("fReferencia").value ? `Ref: ${document.getElementById("fReferencia").value}` : ""
+    ].filter(Boolean).join(" | ");
+
+    const prompt = `Eres un experto numismático. Analiza las imágenes adjuntas${ctx ? ` (datos ya conocidos: ${ctx})` : ""} y devuelve ÚNICAMENTE un JSON válido en español con estos campos:
+{"tipo":"elige de: ${cats}","pais":"","denominacion":"","anio":"","referencia":"KM#/RIC/Pick","ceca":"","emperador":"presidente, jefe de estado, monarca o emperador en ese año","conservacion":"SC|EBC+|EBC|MBC+|MBC|MBC-|BC+|BC|RC","material":"","peso":"solo número en g","diametro":"solo número en mm","precio":"valor medio estimado solo número en €","notas":""}`;
+
+    try {
+      const info = await callGeminiJson(prompt, imgs);
+      if (!info) return;
+
+      let filled = 0;
+      if (setIfEmpty("fPais", info.pais)) filled++;
+      if (setIfEmpty("fDenominacion", info.denominacion)) filled++;
+      if (setIfEmpty("fAnio", info.anio)) filled++;
+      if (setIfEmpty("fReferencia", info.referencia)) filled++;
+      if (setIfEmpty("fCeca", info.ceca)) filled++;
+      if (setIfEmpty("fEmperador", info.emperador)) filled++;
+      if (setIfEmpty("fConservacion", info.conservacion)) filled++;
+      if (setIfEmpty("fMaterial", info.material)) filled++;
+      if (info.peso && setIfEmpty("fPeso", String(info.peso).replace(/[^0-9.,]/g, "").replace(",", "."))) filled++;
+      if (info.diametro && setIfEmpty("fDiametro", String(info.diametro).replace(/[^0-9.,xX ]/g, "").replace(",", "."))) filled++;
+      if (info.precio && setIfEmpty("fPrecio", String(info.precio).replace(/[^0-9.,]/g, "").replace(",", "."))) filled++;
+      if (setIfEmpty("fNotas", info.notas)) filled++;
+
+      showToast(filled > 0 ? `✨ Rellenados ${filled} campos vacíos` : "✨ Todos los campos ya tenían datos");
+    } catch (err) {
+      showToast("Error IA: " + (err.message || "falló"));
+    } finally {
+      btn.disabled = false; btn.textContent = "✨ IA (solo vacíos)";
+    }
+  }
+
+  function handleScanImage(ev) {
+    const file = ev.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 800 / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        scanDataUrl = c.toDataURL("image/jpeg", 0.78);
+        document.getElementById("scanPreview").src = scanDataUrl;
+        document.getElementById("scanPreview").style.display = "block";
+        document.getElementById("scanPromptTxt").textContent = "Cambiar foto";
+        document.getElementById("scanOutput").innerHTML = "";
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function runAiScan() {
+    if (!scanDataUrl) { showToast("Haz primero una foto"); return; }
+    const btn = document.getElementById("btnRunScan");
+    btn.disabled = true; btn.textContent = "⏳ Buscando...";
+    const out = document.getElementById("scanOutput");
+    try {
+      const info = await callGeminiJson(
+        `Identifica esta moneda, billete o pieza. Devuelve SOLO JSON: {"tipo":"Moneda|Romana|Billete|Ponderal|Arqueología","pais":"","denominacion":"","anio":"","referencia":"","material":"","notas":""}`,
+        [scanDataUrl]
+      );
+      if (!info) return;
+      lastScanInfo = info;
+      const refQ = (info.referencia || "").toLowerCase().trim();
+      const paisQ = (info.pais || "").toLowerCase().trim();
+      const denomQ = (info.denominacion || "").toLowerCase().trim();
+      const matches = items.filter(i => {
+        const iRef = String(i.referencia || "").toLowerCase();
+        const iPais = String(i.pais || "").toLowerCase();
+        const iDenom = String(i.denominacion || "").toLowerCase();
+        if (refQ && refQ.length >= 4 && iRef.includes(refQ)) return true;
+        if (paisQ && denomQ && iPais.includes(paisQ) && iDenom.includes(denomQ.split(" ")[0])) return true;
+        return false;
+      });
+      if (matches.length) {
+        out.innerHTML = `<div class="scan-result">
+          <span class="scan-badge have">✅ Posible coincidencia (${matches.length})</span>
+          <div><b>Detectado:</b> ${escapeHtml(info.denominacion || "")} · ${escapeHtml(info.pais || "")} ${info.anio ? "(" + escapeHtml(info.anio) + ")" : ""} ${escapeHtml(info.referencia || "")}</div>
+          <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;">
+            ${matches.slice(0,5).map(m => `<button class="btn btn-secondary" style="padding:8px;font-size:0.8rem;" onclick="closeModal('scanModal'); openDetail('${String(m.id)}')">Ver: ${escapeHtml(m.denominacion)} (${escapeHtml(m.pais)} ${escapeHtml(m.anio || "")})</button>`).join("")}
+          </div>
+        </div>`;
+      } else {
+        out.innerHTML = `<div class="scan-result">
+          <span class="scan-badge missing">➕ No encontrada en tu colección</span>
+          <div><b>Detectado:</b> ${escapeHtml(info.denominacion || "Sin título")} · ${escapeHtml(info.pais || "")} ${info.anio ? "(" + escapeHtml(info.anio) + ")" : ""} ${escapeHtml(info.referencia || "")}</div>
+          <button class="btn btn-primary" style="width:100%;margin-top:10px;padding:10px;" onclick="addFromScan()">+ Añadirla con estos datos</button>
+        </div>`;
+      }
+    } catch (err) { out.innerHTML = `<div class="scan-result">Error IA: ${escapeHtml(err.message)}</div>`; }
+    finally { btn.disabled = false; btn.textContent = "🔍 Identificar y buscar en mi colección"; }
+  }
+
+  function addFromScan() {
+    if (!lastScanInfo) return;
+    closeModal("scanModal");
+    openAddModal({
+      tipo: lastScanInfo.tipo || "Moneda", pais: lastScanInfo.pais || "",
+      denominacion: lastScanInfo.denominacion || "", anio: lastScanInfo.anio || "",
+      referencia: lastScanInfo.referencia || "", material: lastScanInfo.material || "",
+      notas: lastScanInfo.notas || "", fotoAnverso: scanDataUrl
+    });
+    document.getElementById("fId").value = "";
+    document.getElementById("formTitle").textContent = "Nueva pieza";
+  }
+
+  // --- Recortador ---
+  function handleImage(ev, side) {
+    const file = ev.target.files[0]; if (!file) return;
+    ev.target.value = ""; cropSide = side;
+    cropMode = (document.getElementById("fTipo").value === "Billete") ? "rect" : "circle";
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        cropImg = img; cropOffsetX = 0; cropOffsetY = 0; cropScale = 1;
+        document.getElementById("cropZoom").value = 1;
+        document.getElementById("cropZoomVal").textContent = "1.0x";
+        updateCropModeUI(); drawCropCanvas(); openModal("cropModal");
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+  function setCropMode(mode) { cropMode = mode; updateCropModeUI(); drawCropCanvas(); }
+  function updateCropModeUI() {
+    document.getElementById("modeCircle").classList.toggle("active", cropMode === "circle");
+    document.getElementById("modeRect").classList.toggle("active", cropMode === "rect");
+  }
+  function getCropBox() {
+    const W = cropCanvas.width, H = cropCanvas.height;
+    if (cropMode === "circle") return { type: "circle", cx: W / 2, cy: H / 2, r: 132 };
+    return { type: "rect", x: (W - 292) / 2, y: (H - 148) / 2, w: 292, h: 148 };
+  }
+  function drawCropCanvas() {
+    if (!cropImg) return;
+    const W = cropCanvas.width, H = cropCanvas.height;
+    cropCtx.clearRect(0, 0, W, H);
+    cropCtx.fillStyle = "#0b0d11"; cropCtx.fillRect(0, 0, W, H);
+    const fit = Math.min(W / cropImg.width, H / cropImg.height);
+    const drawW = cropImg.width * fit * cropScale, drawH = cropImg.height * fit * cropScale;
+    cropCtx.drawImage(cropImg, (W - drawW) / 2 + cropOffsetX, (H - drawH) / 2 + cropOffsetY, drawW, drawH);
+    const box = getCropBox();
+    cropCtx.save();
+    cropCtx.fillStyle = "rgba(0,0,0,0.62)";
+    cropCtx.beginPath(); cropCtx.rect(0, 0, W, H);
+    if (box.type === "circle") cropCtx.arc(box.cx, box.cy, box.r, 0, Math.PI * 2, true);
+    else cropCtx.rect(box.x, box.y, box.w, box.h);
+    cropCtx.fill("evenodd");
+    cropCtx.strokeStyle = "#f59e0b"; cropCtx.lineWidth = 2.5;
+    cropCtx.beginPath();
+    if (box.type === "circle") cropCtx.arc(box.cx, box.cy, box.r, 0, Math.PI * 2);
+    else cropCtx.rect(box.x, box.y, box.w, box.h);
+    cropCtx.stroke(); cropCtx.restore();
+  }
+  function applyCrop() {
+    if (!cropImg) return;
+    const W = cropCanvas.width, H = cropCanvas.height, box = getCropBox();
+    const fit = Math.min(W / cropImg.width, H / cropImg.height);
+    const drawW = cropImg.width * fit * cropScale, drawH = cropImg.height * fit * cropScale;
+    const dx = (W - drawW) / 2 + cropOffsetX, dy = (H - drawH) / 2 + cropOffsetY;
+    const out = document.createElement("canvas"), octx = out.getContext("2d");
+    if (box.type === "circle") {
+      const size = 600, ratio = size / (box.r * 2);
+      out.width = size; out.height = size;
+      octx.fillStyle = "#0b0d11"; octx.fillRect(0, 0, size, size);
+      octx.save(); octx.beginPath(); octx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); octx.clip();
+      octx.drawImage(cropImg, (dx - (box.cx - box.r)) * ratio, (dy - (box.cy - box.r)) * ratio, drawW * ratio, drawH * ratio);
+      octx.restore();
+    } else {
+      const outW = 760, outH = Math.round(outW * (box.h / box.w)), ratio = outW / box.w;
+      out.width = outW; out.height = outH;
+      octx.fillStyle = "#0b0d11"; octx.fillRect(0, 0, outW, outH);
+      octx.drawImage(cropImg, (dx - box.x) * ratio, (dy - box.y) * ratio, drawW * ratio, drawH * ratio);
+    }
+    const dataUrl = out.toDataURL("image/jpeg", 0.78);
+    if (cropSide === "anverso") {
+      currentAnverso = dataUrl;
+      document.getElementById("prevAnverso").src = dataUrl;
+      document.getElementById("prevAnverso").style.display = "block";
+      document.getElementById("txtAnverso").textContent = "Cambiar Anverso";
+    } else {
+      currentReverso = dataUrl;
+      document.getElementById("prevReverso").src = dataUrl;
+      document.getElementById("prevReverso").style.display = "block";
+      document.getElementById("txtReverso").textContent = "Cambiar Reverso";
+    }
+    closeModal("cropModal");
+  }
+  function getPointerPos(ev) {
+    const rect = cropCanvas.getBoundingClientRect();
+    const cx = ev.touches ? ev.touches[0].clientX : ev.clientX;
+    const cy = ev.touches ? ev.touches[0].clientY : ev.clientY;
+    return { x: (cx - rect.left) * (cropCanvas.width / rect.width), y: (cy - rect.top) * (cropCanvas.height / rect.height) };
+  }
+  cropCanvas.addEventListener("mousedown", e => { isDragging = true; const p = getPointerPos(e); dragStartX = p.x - cropOffsetX; dragStartY = p.y - cropOffsetY; });
+  cropCanvas.addEventListener("mousemove", e => { if (!isDragging) return; const p = getPointerPos(e); cropOffsetX = p.x - dragStartX; cropOffsetY = p.y - dragStartY; drawCropCanvas(); });
+  window.addEventListener("mouseup", () => { isDragging = false; });
+  cropCanvas.addEventListener("touchstart", e => { isDragging = true; const p = getPointerPos(e); dragStartX = p.x - cropOffsetX; dragStartY = p.y - cropOffsetY; }, { passive: true });
+  cropCanvas.addEventListener("touchmove", e => { if (!isDragging) return; e.preventDefault(); const p = getPointerPos(e); cropOffsetX = p.x - dragStartX; cropOffsetY = p.y - dragStartY; drawCropCanvas(); }, { passive: false });
+  cropCanvas.addEventListener("touchend", () => { isDragging = false; });
+  document.getElementById("cropZoom").addEventListener("input", e => {
+    cropScale = parseFloat(e.target.value);
+    document.getElementById("cropZoomVal").textContent = cropScale.toFixed(1) + "x";
+    drawCropCanvas();
+  });
+
+  function render() {
+    renderCategoriesUI();
+    const q = document.getElementById("searchInput").value.trim().toLowerCase();
+    const country = document.getElementById("countryFilter").value;
+    const sortBy = document.getElementById("sortSelect").value;
+
+    let filtered = items.filter(i => {
+      if (activeType !== "Todas" && i.tipo !== activeType) return false;
+      if (country && (i.pais || "").trim() !== country) return false;
+      if (!q) return true;
+      return [i.tipo, i.pais, i.denominacion, i.anio, i.referencia, i.ceca, i.emperador, i.material, i.notas, i.conservacion].join(" ").toLowerCase().includes(q);
+    });
+
+    if (sortBy === "km_asc") {
+      filtered.sort((a,b) => {
+        const ka = extractKmKey(a.referencia), kb = extractKmKey(b.referencia);
+        if (ka.num !== kb.num) return ka.num - kb.num;
+        return ka.str.localeCompare(kb.str, "es", { numeric: true });
+      });
+    } else if (sortBy === "km_desc") {
+      filtered.sort((a,b) => {
+        const ka = extractKmKey(a.referencia), kb = extractKmKey(b.referencia);
+        if (ka.num !== kb.num) return kb.num - ka.num;
+        return kb.str.localeCompare(ka.str, "es", { numeric: true });
+      });
+    } else if (sortBy === "anio_asc") filtered.sort((a,b) => cleanYear(a.anio) - cleanYear(b.anio));
+    else if (sortBy === "anio_desc") filtered.sort((a,b) => cleanYear(b.anio) - cleanYear(a.anio));
+    else if (sortBy === "pais_asc") filtered.sort((a,b) => String(a.pais||"").localeCompare(String(b.pais||""), "es"));
+    else if (sortBy === "valor_desc") filtered.sort((a,b) => (parseNum(b.precio)||0) - (parseNum(a.precio)||0));
+    else if (sortBy === "peso_desc") filtered.sort((a,b) => (parseNum(b.peso)||0) - (parseNum(a.peso)||0));
+
+    const grid = document.getElementById("grid");
+    if (!filtered.length) {
+      grid.innerHTML = `<div class="empty"><p>${items.length ? "No hay piezas que coincidan con tu búsqueda." : "Tu colección está vacía."}</p>${!items.length ? `<button onclick="openAddModal()">+ Añadir primera pieza</button>` : ""}</div>`;
+      return;
+    }
+
+    const slice = filtered.slice(0, visibleCount);
+    grid.innerHTML = slice.map(i => `
+      <div class="card" onclick="openDetail('${String(i.id)}')">
+        <div class="card-img">${i.fotoAnverso ? `<img src="${i.fotoAnverso}" loading="lazy" />` : "🪙"}</div>
+        <div class="card-body">
+          <span class="card-badge">${escapeHtml(i.tipo || "Moneda")}</span>
+          <div class="card-title">${escapeHtml(i.denominacion || "Sin título")}</div>
+          <div class="card-sub">${escapeHtml(i.pais || "")} ${i.anio ? "· " + escapeHtml(i.anio) : ""}</div>
+          <div class="card-meta"><span>${escapeHtml(i.referencia || "—")}</span><span>${escapeHtml(i.conservacion || "")}${i.precio ? " · " + escapeHtml(i.precio) + "€" : ""}</span></div>
+        </div>
+      </div>
+    `).join("") + (filtered.length > visibleCount
+      ? `<div class="load-more-wrap"><button class="load-more-btn" onclick="visibleCount+=${PAGE_SIZE}; render();">Cargar más (${filtered.length - visibleCount} restantes)</button></div>`
+      : "");
+  }
+
+  function escapeHtml(s) {
+    return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  }
+  function openModal(id) { document.getElementById(id).classList.add("open"); }
+  function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+  function openAddModal(item = null, copyMode = false) {
+    isDuplicating = copyMode;
+    document.getElementById("formTitle").textContent = copyMode
+      ? "Nueva pieza (duplicada)"
+      : (item && item.id ? "Editar pieza" : "Nueva pieza");
+    document.getElementById("fId").value = (item && item.id && !copyMode) ? item.id : "";
+    populateTipoSelect(item ? (item.tipo || "Moneda") : (activeType !== "Todas" ? activeType : "Moneda"));
+    document.getElementById("fPais").value = item ? (item.pais || "") : "";
+    document.getElementById("fDenominacion").value = item ? (item.denominacion || "") : "";
+    document.getElementById("fAnio").value = (item && !copyMode) ? (item.anio || "") : "";
+    document.getElementById("fReferencia").value = item ? (item.referencia || "") : "";
+    document.getElementById("fCeca").value = item ? (item.ceca || "") : "";
+    document.getElementById("fEmperador").value = item ? (item.emperador || "") : "";
+    document.getElementById("fPeso").value = item ? (item.peso || "") : "";
+    document.getElementById("fConservacion").value = (item && !copyMode) ? (item.conservacion || "") : "";
+    document.getElementById("fMaterial").value = item ? (item.material || "") : "";
+    document.getElementById("fDiametro").value = item ? (item.diametro || "") : "";
+    document.getElementById("fPrecio").value = (item && !copyMode) ? (item.precio || "") : "";
+    document.getElementById("fNotas").value = item ? (item.notas || "") : "";
+
+    currentAnverso = (item && !copyMode) ? (item.fotoAnverso || "") : "";
+    currentReverso = (item && !copyMode) ? (item.fotoReverso || "") : "";
+    const pa = document.getElementById("prevAnverso"), pr = document.getElementById("prevReverso");
+    if (currentAnverso) { pa.src = currentAnverso; pa.style.display = "block"; document.getElementById("txtAnverso").textContent = "Cambiar Anverso"; }
+    else { pa.style.display = "none"; document.getElementById("txtAnverso").textContent = "📷 Foto Anverso"; }
+    if (currentReverso) { pr.src = currentReverso; pr.style.display = "block"; document.getElementById("txtReverso").textContent = "Cambiar Reverso"; }
+    else { pr.style.display = "none"; document.getElementById("txtReverso").textContent = "📷 Foto Reverso"; }
+    openModal("formModal");
+    if (copyMode) showToast("Duplicada: año, estado, valor y fotos en blanco");
+  }
+
+  function duplicateItem(id) {
+    const i = items.find(x => String(x.id) === String(id));
+    if (!i) return;
+    closeModal("detailModal");
+    openAddModal(i, true);
+  }
+
+  function openDetail(id) {
+    const i = items.find(x => String(x.id) === String(id)); if (!i) return;
+    document.getElementById("detailTitle").textContent = i.denominacion || "Detalle";
+    document.getElementById("detailContent").innerHTML = `
+      <div class="detail-photos">
+        ${i.fotoAnverso ? `<img src="${i.fotoAnverso}" />` : `<div class="photo-box"><span>Sin anverso</span></div>`}
+        ${i.fotoReverso ? `<img src="${i.fotoReverso}" />` : `<div class="photo-box"><span>Sin reverso</span></div>`}
+      </div>
+      <div class="detail-list">
+        <div class="detail-item"><div class="k">Tipo</div><div class="v">${escapeHtml(i.tipo || "—")}</div></div>
+        <div class="detail-item"><div class="k">País</div><div class="v">${escapeHtml(i.pais || "—")}</div></div>
+        <div class="detail-item"><div class="k">Año / Época</div><div class="v">${escapeHtml(i.anio || "—")}</div></div>
+        <div class="detail-item"><div class="k">Referencia</div><div class="v">${escapeHtml(i.referencia || "—")}</div></div>
+        <div class="detail-item"><div class="k">Ceca</div><div class="v">${escapeHtml(i.ceca || "—")}</div></div>
+        <div class="detail-item"><div class="k">Emperador / Monarca</div><div class="v">${escapeHtml(i.emperador || "—")}</div></div>
+        <div class="detail-item"><div class="k">Peso</div><div class="v">${i.peso ? escapeHtml(i.peso) + " g" : "—"}</div></div>
+        <div class="detail-item"><div class="k">Conservación</div><div class="v">${escapeHtml(i.conservacion || "—")}</div></div>
+        <div class="detail-item"><div class="k">Material</div><div class="v">${escapeHtml(i.material || "—")}</div></div>
+        <div class="detail-item"><div class="k">Diámetro / Tamaño</div><div class="v">${i.diametro ? escapeHtml(i.diametro) + " mm" : "—"}</div></div>
+        <div class="detail-item"><div class="k">Precio / Valor</div><div class="v">${i.precio ? escapeHtml(i.precio) + " €" : "—"}</div></div>
+      </div>
+      ${i.notas ? `<div class="detail-item"><div class="k">Notas</div><div class="v">${escapeHtml(i.notas)}</div></div>` : ""}
+      <div class="btn-row">
+        <button class="btn btn-danger" onclick="deleteItem('${String(i.id)}')">Eliminar</button>
+        <button class="btn btn-copy" onclick="duplicateItem('${String(i.id)}')">📋 Duplicar</button>
+        <button class="btn btn-primary" onclick='closeModal("detailModal"); openAddModal(${JSON.stringify(i).replace(/'/g, "&apos;")})'>Editar</button>
+      </div>
+    `;
+    openModal("detailModal");
+  }
+
+  document.getElementById("itemForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const rawId = document.getElementById("fId").value;
+    const pais = document.getElementById("fPais").value.trim();
+    const anio = document.getElementById("fAnio").value.trim();
+    const referencia = document.getElementById("fReferencia").value.trim();
+
+    if (!rawId && !isDuplicating && referencia) {
+      const dup = items.find(x =>
+        String(x.pais||"").toLowerCase() === pais.toLowerCase() &&
+        String(x.anio||"").toLowerCase() === anio.toLowerCase() &&
+        String(x.referencia||"").toLowerCase() === referencia.toLowerCase()
+      );
+      if (dup && !confirm(`Parece que ya tienes una pieza similar (${dup.denominacion}, ${dup.pais} ${dup.anio}). ¿Quieres guardarla igualmente?`)) return;
+    }
+
+    const btn = document.getElementById("btnSave");
+    btn.disabled = true; btn.textContent = "Guardando...";
+    const id = rawId || String(Date.now());
+    const item = {
+      id, tipo: document.getElementById("fTipo").value, pais,
+      denominacion: document.getElementById("fDenominacion").value.trim(),
+      anio, referencia, ceca: document.getElementById("fCeca").value.trim(),
+      emperador: document.getElementById("fEmperador").value.trim(),
+      peso: document.getElementById("fPeso").value.trim().replace(",", "."),
+      conservacion: document.getElementById("fConservacion").value,
+      material: document.getElementById("fMaterial").value.trim(),
+      diametro: document.getElementById("fDiametro").value.trim().replace(",", "."),
+      precio: document.getElementById("fPrecio").value.trim().replace(",", "."),
+      notas: document.getElementById("fNotas").value.trim(),
+      fotoAnverso: currentAnverso, fotoReverso: currentReverso
+    };
+
+    try {
+      setStatus("sync", "Guardando...");
+      const res = await fetch(getApiUrl(), {
+        method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "save", item })
+      });
+      const data = await res.json();
+      const saved = (data && data.ok && data.item) ? data.item : item;
+      const idx = items.findIndex(x => String(x.id) === String(id));
+      if (idx >= 0) items[idx] = saved; else items.unshift(saved);
+      saveLocal(); render(); setStatus("ok", "Sincronizado"); showToast("Guardado en Google Sheets");
+      isDuplicating = false;
+      closeModal("formModal");
+    } catch {
+      const idx = items.findIndex(x => String(x.id) === String(id));
+      if (idx >= 0) items[idx] = item; else items.unshift(item);
+      saveLocal(); render(); setStatus("err", "Guardado local"); showToast("Sin conexión: guardado en caché local");
+      isDuplicating = false;
+      closeModal("formModal");
+    } finally { btn.disabled = false; btn.textContent = "Guardar en la nube"; }
+  });
+
+  async function deleteItem(id) {
+    if (!confirm("¿Seguro que quieres eliminar esta pieza de tu colección?")) return;
+    closeModal("detailModal");
+    items = items.filter(x => String(x.id) !== String(id));
+    saveLocal(); render();
+    try {
+      setStatus("sync", "Eliminando...");
+      await fetch(getApiUrl(), {
+        method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "delete", id })
+      });
+      setStatus("ok", "Sincronizado"); showToast("Pieza eliminada");
+    } catch { setStatus("err", "Sin conexión"); showToast("Eliminada en local"); }
+  }
+
+  function parseCsvRow(row) {
+    const out = []; let cur = "", inQ = false;
+    for (let i = 0; i < row.length; i++) {
+      const ch = row[i];
+      if (inQ) {
+        if (ch === '"' && row[i+1] === '"') { cur += '"'; i++; }
+        else if (ch === '"') inQ = false;
+        else cur += ch;
+      } else {
+        if (ch === '"') inQ = true;
+        else if (ch === ',') { out.push(cur); cur = ""; }
+        else cur += ch;
+      }
+    }
+    out.push(cur); return out;
+  }
+
+  function importColnectCsv(ev) {
+    const file = ev.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const lines = reader.result.split(/\r?\n/).filter(l => l.trim());
+      let headerIdx = lines.findIndex(l => l.includes("Nombre") && l.includes("País"));
+      if (headerIdx === -1) headerIdx = lines.findIndex(l => l.includes("Name") && l.includes("Country"));
+      if (headerIdx === -1) { showToast("No se detectaron las columnas de Colnect"); return; }
+
+      const headers = parseCsvRow(lines[headerIdx]).map(h => h.trim().replace(/^\uFEFF/, ""));
+      const col = (...names) => {
+        for (const n of names) {
+          const idx = headers.findIndex(h => h.toLowerCase() === n.toLowerCase());
+          if (idx !== -1) return idx;
+        }
+        for (const n of names) {
+          const idx = headers.findIndex(h => h.toLowerCase().includes(n.toLowerCase()));
+          if (idx !== -1) return idx;
+        }
+        return -1;
+      };
+      const get = (vals, ...names) => {
+        const idx = col(...names);
+        return idx !== -1 ? (vals[idx] || "").trim() : "";
+      };
+
+      const isBanknote = /billete|banknote/i.test(lines[0] || "") || col("Imprenta", "Printer") !== -1;
+      let added = 0;
+      for (let r = headerIdx + 1; r < lines.length; r++) {
+        if (/^END of Colnect/i.test(lines[r])) break;
+        const vals = parseCsvRow(lines[r]);
+        const denom = get(vals, "Nombre", "Name");
+        const pais = get(vals, "País", "Country");
+        if (!denom && !pais) continue;
+
+        let tamano = get(vals, "Diámetro", "Tamaño", "Diameter", "Size");
+        if (!tamano) {
+          const espesor = get(vals, "Espesor", "Ancho", "Width");
+          const altura = get(vals, "altura", "Alto", "Height");
+          if (espesor && altura) tamano = `${espesor} x ${altura}`;
+          else if (espesor) tamano = espesor;
+        }
+
+        const rawNotas = get(vals, "Descripción", "Description").replace(/\[\/?[a-z]+\]/gi, "").trim();
+        items.push({
+          id: String(Date.now() + r),
+          tipo: isBanknote ? "Billete" : "Moneda",
+          pais,
+          denominacion: denom,
+          anio: (get(vals, "Fecha emisión", "Fecha de emisión", "Issued on", "Año", "Year")).slice(0, 4),
+          referencia: get(vals, "Código de catálogo", "Catalog codes"),
+          ceca: get(vals, "Ceca", "Casa de la moneda", "Mint", "Imprenta", "Printer"),
+          peso: get(vals, "Peso", "Peso (gramos)", "Peso (g)", "Weight").replace(",", "."),
+          diametro: tamano.replace(",", "."),
+          material: get(vals, "Composición", "Composition"),
+          notas: rawNotas
+        });
+        added++;
+      }
+      saveLocal(); render();
+      showToast(`Importadas ${added} piezas de Colnect`);
+      closeModal("settingsModal");
+      ev.target.value = "";
+    };
+    reader.readAsText(file, "UTF-8");
+  }
+
+  document.getElementById("btnExportCsv").addEventListener("click", () => {
+    const cols = ["id","tipo","pais","denominacion","anio","referencia","ceca","emperador","peso","conservacion","material","diametro","precio","notas","fotoAnverso","fotoReverso"];
+    const lines = [cols.join(",")];
+    items.forEach(i => lines.push(cols.map(c => `"${String(i[c] ?? "").replace(/"/g, '""')}"`).join(",")));
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "mi_numismatica_backup.csv"; a.click();
+  });
+
+  function importCsv(ev) {
+    const file = ev.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rows = reader.result.split(/\r?\n/).filter(Boolean); if (rows.length < 2) return;
+      const headers = parseCsvRow(rows[0]).map(h => h.trim()); let added = 0;
+      for (let r = 1; r < rows.length; r++) {
+        const vals = parseCsvRow(rows[r]);
+        const obj = { id: String(Date.now() + r), tipo: "Moneda" };
+        headers.forEach((h, idx) => { if (vals[idx]) obj[h] = vals[idx].trim(); });
+        if (obj.denominacion || obj.pais) { items.push(obj); added++; }
+      }
+      saveLocal(); render(); showToast(`Importadas ${added} piezas`); closeModal("settingsModal");
+    };
+    reader.readAsText(file, "UTF-8");
+  }
+
+  document.getElementById("tabs").addEventListener("click", e => {
+    const btn = e.target.closest(".tab"); if (!btn) return;
+    activeType = btn.dataset.type; visibleCount = PAGE_SIZE; render();
+  });
+  document.getElementById("searchInput").addEventListener("input", () => { visibleCount = PAGE_SIZE; render(); });
+  document.getElementById("btnAdd").addEventListener("click", () => openAddModal());
+  document.getElementById("btnScan").addEventListener("click", () => openModal("scanModal"));
+  document.getElementById("btnSync").addEventListener("click", syncFromCloud);
+  document.getElementById("btnSettings").addEventListener("click", () => {
+    document.getElementById("apiUrlInput").value = getApiUrl();
+    document.getElementById("geminiKeyInput").value = getGeminiKey();
+    document.getElementById("numistaKeyInput").value = getNumistaKey();
+    openModal("settingsModal");
+  });
+  document.getElementById("btnSaveSettings").addEventListener("click", () => {
+    const url = document.getElementById("apiUrlInput").value.trim();
+    const gKey = document.getElementById("geminiKeyInput").value.trim();
+    const nKey = document.getElementById("numistaKeyInput").value.trim();
+    if (url) localStorage.setItem(URL_KEY, url);
+    if (gKey) localStorage.setItem(GEMINI_KEY, gKey); else localStorage.removeItem(GEMINI_KEY);
+    if (nKey) localStorage.setItem(NUMISTA_KEY, nKey); else localStorage.removeItem(NUMISTA_KEY);
+    closeModal("settingsModal");
+    syncFromCloud();
+  });
+
+  loadLocal();
+  syncFromCloud();
+</script>
+</body>
+</html>
