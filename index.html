@@ -269,12 +269,48 @@
     .detail-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .detail-photos img {
       width: 100%; aspect-ratio: 1 / 1; object-fit: contain; border-radius: 12px;
-      background: #0b0d11; border: 1px solid var(--border);
+      background: #0b0d11; border: 1px solid var(--border); cursor: zoom-in;
     }
     .detail-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .detail-item { background: var(--bg); padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border); }
     .detail-item .k { font-size: 0.66rem; color: var(--muted); text-transform: uppercase; }
     .detail-item .v { font-size: 0.88rem; font-weight: 600; margin-top: 2px; word-break: break-word; }
+
+    /* Visor a pantalla completa (Lightbox) */
+    #lightboxModal {
+      position: fixed; inset: 0; z-index: 150;
+      background: rgba(0, 0, 0, 0.96);
+      display: none; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 16px;
+    }
+    #lightboxModal.open { display: flex; }
+    .lightbox-top {
+      width: 100%; display: flex; justify-content: space-between; align-items: center; z-index: 2;
+    }
+    .lightbox-title { font-size: 0.92rem; color: var(--accent); font-weight: 700; }
+    .lightbox-stage {
+      flex: 1; width: 100%; display: flex; align-items: center; justify-content: center;
+      overflow: hidden; touch-action: none; position: relative;
+    }
+    #lightboxImg {
+      max-width: 100%; max-height: 100%; object-fit: contain;
+      transform-origin: center center; cursor: grab; user-select: none;
+      -webkit-user-drag: none;
+    }
+    #lightboxImg:active { cursor: grabbing; }
+    .lightbox-controls {
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(24, 28, 36, 0.9); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 999px; z-index: 2;
+    }
+    .lb-btn {
+      background: rgba(245, 158, 11, 0.16); border: 1px solid var(--accent);
+      color: var(--accent); width: 38px; height: 38px; border-radius: 50%;
+      font-size: 1.25rem; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .lb-btn.text-btn { width: auto; padding: 0 12px; border-radius: 999px; font-size: 0.8rem; }
+    .lb-val { min-width: 44px; text-align: center; font-size: 0.88rem; font-weight: 700; }
 
     /* Controles analógicos - y + */
     .stepper-row {
@@ -348,7 +384,7 @@
     .toast {
       position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%);
       background: #1e293b; color: var(--text); padding: 10px 16px; border-radius: 999px;
-      border: 1px solid var(--accent); font-size: 0.84rem; z-index: 120;
+      border: 1px solid var(--accent); font-size: 0.84rem; z-index: 160;
       opacity: 0; pointer-events: none; transition: opacity 0.2s; max-width: 90vw; text-align: center;
     }
     .toast.show { opacity: 1; }
@@ -405,6 +441,23 @@
 
 <!-- Input oculto para elegir foto desde galería -->
 <input type="file" id="galleryFileInput" accept="image/*" style="display:none" onchange="handleGalleryImage(event)" />
+
+<!-- Modal Visor a pantalla completa (Lightbox) -->
+<div id="lightboxModal" onclick="if(event.target.id==='lightboxModal') closeLightbox();">
+  <div class="lightbox-top">
+    <span class="lightbox-title" id="lightboxTitle">Foto</span>
+    <button class="icon-btn" onclick="closeLightbox()">✕</button>
+  </div>
+  <div class="lightbox-stage" id="lightboxStage" onclick="if(event.target.id==='lightboxStage') closeLightbox();">
+    <img id="lightboxImg" src="" alt="Vista ampliada" />
+  </div>
+  <div class="lightbox-controls">
+    <button type="button" class="lb-btn" onclick="stepLightboxZoom(-0.5)">−</button>
+    <span class="lb-val" id="lbZoomVal">1.0x</span>
+    <button type="button" class="lb-btn" onclick="stepLightboxZoom(0.5)">+</button>
+    <button type="button" class="lb-btn text-btn" onclick="resetLightboxZoom()">1:1</button>
+  </div>
+</div>
 
 <!-- Modal Formulario Añadir / Editar -->
 <div class="modal-backdrop" id="formModal">
@@ -736,6 +789,10 @@
   let lastScanInfo = null;
   let isDuplicating = false;
 
+  // Variables Visor a pantalla completa (Lightbox)
+  let lbZoom = 1, lbX = 0, lbY = 0, lbDragging = false, lbStartX = 0, lbStartY = 0;
+  const lbImg = document.getElementById("lightboxImg");
+
   // Variables Cámara en directo
   let camStream = null;
   let camSide = "anverso";
@@ -755,6 +812,53 @@
   function getApiUrl() { return localStorage.getItem(URL_KEY) || DEFAULT_API_URL; }
   function getGeminiKey() { return (localStorage.getItem(GEMINI_KEY) || "").trim(); }
   function getNumistaKey() { return (localStorage.getItem(NUMISTA_KEY) || "").trim(); }
+
+  // --- VISOR A PANTALLA COMPLETA (LIGHTBOX) ---
+  function openLightbox(src, title) {
+    if (!src) return;
+    lbImg.src = src;
+    document.getElementById("lightboxTitle").textContent = title || "Foto";
+    resetLightboxZoom();
+    document.getElementById("lightboxModal").classList.add("open");
+  }
+  function closeLightbox() {
+    document.getElementById("lightboxModal").classList.remove("open");
+    lbImg.src = "";
+  }
+  function resetLightboxZoom() {
+    lbZoom = 1; lbX = 0; lbY = 0;
+    updateLightboxTransform();
+  }
+  function stepLightboxZoom(delta) {
+    lbZoom = Math.min(4, Math.max(1, Math.round((lbZoom + delta) * 10) / 10));
+    if (lbZoom === 1) { lbX = 0; lbY = 0; }
+    updateLightboxTransform();
+  }
+  function updateLightboxTransform() {
+    lbImg.style.transform = `translate(${lbX}px, ${lbY}px) scale(${lbZoom})`;
+    document.getElementById("lbZoomVal").textContent = lbZoom.toFixed(1) + "x";
+  }
+  lbImg.addEventListener("mousedown", e => {
+    if (lbZoom <= 1) return;
+    lbDragging = true; lbStartX = e.clientX - lbX; lbStartY = e.clientY - lbY;
+  });
+  window.addEventListener("mousemove", e => {
+    if (!lbDragging) return;
+    lbX = e.clientX - lbStartX; lbY = e.clientY - lbStartY;
+    updateLightboxTransform();
+  });
+  window.addEventListener("mouseup", () => { lbDragging = false; });
+  lbImg.addEventListener("touchstart", e => {
+    if (lbZoom <= 1 || e.touches.length !== 1) return;
+    lbDragging = true; lbStartX = e.touches[0].clientX - lbX; lbStartY = e.touches[0].clientY - lbY;
+  }, { passive: true });
+  lbImg.addEventListener("touchmove", e => {
+    if (!lbDragging || e.touches.length !== 1) return;
+    e.preventDefault();
+    lbX = e.touches[0].clientX - lbStartX; lbY = e.touches[0].clientY - lbStartY;
+    updateLightboxTransform();
+  }, { passive: false });
+  lbImg.addEventListener("touchend", () => { lbDragging = false; });
 
   function parseNum(v) {
     if (v === undefined || v === null || v === "") return NaN;
@@ -1517,8 +1621,8 @@ Devuelve ÚNICAMENTE un JSON válido en español con este formato:
     document.getElementById("detailTitle").textContent = i.denominacion || "Detalle";
     document.getElementById("detailContent").innerHTML = `
       <div class="detail-photos">
-        ${i.fotoAnverso ? `<img src="${i.fotoAnverso}" />` : `<div class="photo-box"><span>Sin anverso</span></div>`}
-        ${i.fotoReverso ? `<img src="${i.fotoReverso}" />` : `<div class="photo-box"><span>Sin reverso</span></div>`}
+        ${i.fotoAnverso ? `<img src="${i.fotoAnverso}" onclick="openLightbox(this.src, '${escapeHtml(i.denominacion || 'Pieza')} · Anverso')" />` : `<div class="photo-box"><span>Sin anverso</span></div>`}
+        ${i.fotoReverso ? `<img src="${i.fotoReverso}" onclick="openLightbox(this.src, '${escapeHtml(i.denominacion || 'Pieza')} · Reverso')" />` : `<div class="photo-box"><span>Sin reverso</span></div>`}
       </div>
       <div class="detail-list">
         <div class="detail-item"><div class="k">Tipo</div><div class="v">${escapeHtml(i.tipo || "—")}</div></div>
