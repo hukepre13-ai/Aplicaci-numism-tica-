@@ -59,6 +59,35 @@
     .icon-btn.ai-btn { border-color: rgba(139, 92, 246, 0.55); background: rgba(139, 92, 246, 0.16); }
     .icon-btn:active { background: var(--card-hover); }
 
+    /* Franja fija dinámica de Emperador / Presidente */
+    #stickyRulerBar {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-12px);
+      z-index: 19;
+      background: rgba(24, 28, 36, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      color: var(--accent);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      max-width: 90vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #stickyRulerBar.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
     .stats {
       display: flex; gap: 6px; overflow-x: auto; padding: 12px 16px 6px; scrollbar-width: none;
     }
@@ -333,6 +362,8 @@
   </div>
 </header>
 
+<div id="stickyRulerBar"></div>
+
 <section class="stats" id="statsBar"></section>
 
 <section class="controls">
@@ -343,6 +374,7 @@
     </select>
     <select id="sortSelect" class="filter-select" onchange="visibleCount=PAGE_SIZE; render();">
       <option value="recent">🕒 Más recientes</option>
+      <option value="emperador_asc">👑 Emperador / Pte. (A → Z)</option>
       <option value="km_asc">🔢 Ref. / KM# (menor → mayor)</option>
       <option value="km_desc">🔢 Ref. / KM# (mayor → menor)</option>
       <option value="anio_asc">📅 Año (antiguo → nuevo)</option>
@@ -1229,7 +1261,7 @@
     }
   }
 
-  // --- NUEVO: TASACIÓN PRECISA CON IA (USA TODOS LOS DATOS + FOTOS) ---
+  // --- TASACIÓN PRECISA CON IA (USA TODOS LOS DATOS + FOTOS) ---
   async function appraiseWithAI() {
     const pais = document.getElementById("fPais").value.trim();
     const denom = document.getElementById("fDenominacion").value.trim();
@@ -1382,7 +1414,9 @@ Devuelve ÚNICAMENTE un JSON válido en español con este formato:
       return [i.tipo, i.pais, i.denominacion, i.anio, i.referencia, i.ceca, i.emperador, i.material, i.notas, i.conservacion].join(" ").toLowerCase().includes(q);
     });
 
-    if (sortBy === "km_asc") {
+    if (sortBy === "emperador_asc") {
+      filtered.sort((a,b) => String(a.emperador||"zzz").localeCompare(String(b.emperador||"zzz"), "es"));
+    } else if (sortBy === "km_asc") {
       filtered.sort((a,b) => {
         const ka = extractKmKey(a.referencia), kb = extractKmKey(b.referencia);
         if (ka.num !== kb.num) return ka.num - kb.num;
@@ -1408,7 +1442,7 @@ Devuelve ÚNICAMENTE un JSON válido en español con este formato:
 
     const slice = filtered.slice(0, visibleCount);
     grid.innerHTML = slice.map(i => `
-      <div class="card" onclick="openDetail('${String(i.id)}')">
+      <div class="card" data-ruler="${escapeHtml(i.emperador || "")}" data-pais="${escapeHtml(i.pais || "")}" onclick="openDetail('${String(i.id)}')">
         <div class="card-img">${i.fotoAnverso ? `<img src="${i.fotoAnverso}" loading="lazy" />` : "🪙"}</div>
         <div class="card-body">
           <span class="card-badge">${escapeHtml(i.tipo || "Moneda")}</span>
@@ -1703,6 +1737,52 @@ Devuelve ÚNICAMENTE un JSON válido en español con este formato:
     closeModal("settingsModal");
     syncFromCloud();
   });
+
+  // --- Barra fija dinámica de Emperador / Presidente al hacer scroll ---
+  const stickyBar = document.getElementById("stickyRulerBar");
+  let scrollTicking = false;
+
+  function updateStickyRuler() {
+    scrollTicking = false;
+    const headerBottom = document.querySelector("header").getBoundingClientRect().bottom;
+    const cards = document.querySelectorAll("#grid .card");
+    if (!cards.length || window.scrollY < 160) {
+      stickyBar.classList.remove("visible");
+      return;
+    }
+
+    let currentCard = null;
+    for (const card of cards) {
+      const rect = card.getBoundingClientRect();
+      if (rect.bottom > headerBottom + 48) {
+        currentCard = card;
+        break;
+      }
+    }
+
+    if (currentCard) {
+      const ruler = (currentCard.dataset.ruler || "").trim();
+      const pais = (currentCard.dataset.pais || "").trim();
+      if (ruler) {
+        stickyBar.textContent = `👑 ${ruler}`;
+        stickyBar.classList.add("visible");
+      } else if (pais) {
+        stickyBar.textContent = `🌍 ${pais} (sin gobernante)`;
+        stickyBar.classList.add("visible");
+      } else {
+        stickyBar.classList.remove("visible");
+      }
+    } else {
+      stickyBar.classList.remove("visible");
+    }
+  }
+
+  window.addEventListener("scroll", () => {
+    if (!scrollTicking) {
+      window.requestAnimationFrame(updateStickyRuler);
+      scrollTicking = true;
+    }
+  }, { passive: true });
 
   loadLocal();
   syncFromCloud();
