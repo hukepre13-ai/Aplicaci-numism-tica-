@@ -863,7 +863,7 @@
 
   function saveFormDraft() {
     if (!document.getElementById("formModal").classList.contains("open")) return;
-    if (document.getElementById("fId").value) return; // solo borrador de piezas nuevas
+    if (document.getElementById("fId").value) return;
     try {
       const draft = {
         tipo: document.getElementById("fTipo").value,
@@ -916,7 +916,7 @@
     const now = Date.now();
     if (now - lastBackPress < 2200) {
       saveViewState();
-      return; // permite salir si pulsa dos veces seguidas
+      return;
     }
     lastBackPress = now;
     saveViewState();
@@ -1415,7 +1415,7 @@
       if (!list.length) { box.innerHTML = `<div class="hint">Sin resultados para "${escapeHtml(q)}".</div>`; return; }
       box.innerHTML = list.map(t => `
         <div class="numista-item" onclick="selectNumistaType(${t.id})">
-          ${t.obverse_thumbnail ? `<img src="${t.obverse_thumbnail}" />` : `<div style="width:52px;height:52px;background:#000;border-radius:6px;display:flex;align-items:center;justify-content:center;">🪙</div>`}
+          ${t.obverse_thumbnail ? `<img src="${t.obverse_thumbnail}" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" /><div style="display:none;width:52px;height:52px;background:#000;border-radius:6px;align-items:center;justify-content:center;">🪙</div>` : `<div style="width:52px;height:52px;background:#000;border-radius:6px;display:flex;align-items:center;justify-content:center;">🪙</div>`}
           <div class="numista-item-info">
             <div class="numista-item-title">${escapeHtml(t.title || "")}</div>
             <div class="numista-item-sub">${escapeHtml(t.issuer?.name || "")} ${t.min_year ? "· " + t.min_year + (t.max_year && t.max_year !== t.min_year ? "–" + t.max_year : "") : ""}</div>
