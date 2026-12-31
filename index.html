@@ -59,7 +59,7 @@
     .icon-btn.ai-btn { border-color: rgba(139, 92, 246, 0.55); background: rgba(139, 92, 246, 0.16); }
     .icon-btn:active { background: var(--card-hover); }
 
-    /* Franja fija dinámica de Emperador / Presidente */
+    /* Franja fija dinámica al hacer scroll */
     #stickyRulerBar {
       position: fixed;
       top: 64px;
@@ -414,21 +414,29 @@
 <section class="controls">
   <input id="searchInput" class="search-input" type="search" placeholder="Buscar por país, año, KM#, RIC, Pick, emperador, ceca..." />
   <div class="filter-row">
-    <select id="countryFilter" class="filter-select" onchange="visibleCount=PAGE_SIZE; render();">
-      <option value="">🌍 Todos los países</option>
+    <select id="filterBySelect" class="filter-select" onchange="onFilterByChange()">
+      <option value="pais">🌍 Filtrar: País</option>
+      <option value="emperador">👑 Filtrar: Gobernante</option>
+      <option value="anio">📅 Filtrar: Año</option>
+      <option value="material">🧪 Filtrar: Material</option>
+      <option value="conservacion">⭐ Filtrar: Conservación</option>
+      <option value="ceca">🏛️ Filtrar: Ceca</option>
     </select>
-    <select id="sortSelect" class="filter-select" onchange="visibleCount=PAGE_SIZE; render();">
-      <option value="recent">🕒 Más recientes</option>
-      <option value="emperador_asc">👑 Emperador / Pte. (A → Z)</option>
-      <option value="km_asc">🔢 Ref. / KM# (menor → mayor)</option>
-      <option value="km_desc">🔢 Ref. / KM# (mayor → menor)</option>
-      <option value="anio_asc">📅 Año (antiguo → nuevo)</option>
-      <option value="anio_desc">📅 Año (nuevo → antiguo)</option>
-      <option value="pais_asc">🌍 País (A → Z)</option>
-      <option value="valor_desc">💶 Valor (mayor → menor)</option>
-      <option value="peso_desc">⚖️ Peso (mayor → menor)</option>
+    <select id="filterValueSelect" class="filter-select" onchange="visibleCount=PAGE_SIZE; saveViewState(); render();">
+      <option value="">Todos</option>
     </select>
   </div>
+  <select id="sortSelect" class="filter-select" onchange="visibleCount=PAGE_SIZE; saveViewState(); render();">
+    <option value="recent">🕒 Ordenar: Más recientes</option>
+    <option value="emperador_asc">👑 Ordenar: Emperador / Pte. (A → Z)</option>
+    <option value="km_asc">🔢 Ordenar: Ref. / KM# (menor → mayor)</option>
+    <option value="km_desc">🔢 Ordenar: Ref. / KM# (mayor → menor)</option>
+    <option value="anio_asc">📅 Ordenar: Año (antiguo → nuevo)</option>
+    <option value="anio_desc">📅 Ordenar: Año (nuevo → antiguo)</option>
+    <option value="pais_asc">🌍 Ordenar: País (A → Z)</option>
+    <option value="valor_desc">💶 Ordenar: Valor (mayor → menor)</option>
+    <option value="peso_desc">⚖️ Ordenar: Peso (mayor → menor)</option>
+  </select>
   <div class="tabs" id="tabs"></div>
 </section>
 
@@ -751,6 +759,8 @@
   const GEMINI_KEY = "numismatica_gemini_key";
   const NUMISTA_KEY = "numismatica_numista_key";
   const CATS_KEY = "numismatica_categories_v1";
+  const VIEW_STATE_KEY = "numismatica_view_state_v1";
+  const DRAFT_KEY = "numismatica_form_draft_v1";
   const DEFAULT_CATEGORIES = ["Moneda", "Romana", "Billete", "Ponderal"];
   const PAGE_SIZE = 60;
 
@@ -808,6 +818,116 @@
   let isDragging = false, dragStartX = 0, dragStartY = 0;
   const cropCanvas = document.getElementById("cropCanvas");
   const cropCtx = cropCanvas.getContext("2d");
+
+  // --- GUARDADO AUTOMÁTICO DE VISTA, SCROLL Y BORRADOR ---
+  let pendingScrollRestore = null;
+  let scrollSaveTimer = null;
+
+  function saveViewState() {
+    try {
+      const state = {
+        activeType,
+        filterBy: document.getElementById("filterBySelect").value,
+        filterVal: document.getElementById("filterValueSelect").value,
+        sortBy: document.getElementById("sortSelect").value,
+        search: document.getElementById("searchInput").value,
+        visibleCount,
+        scrollY: Math.round(window.scrollY)
+      };
+      localStorage.setItem(VIEW_STATE_KEY, JSON.stringify(state));
+    } catch {}
+  }
+
+  function restoreViewState() {
+    try {
+      const raw = localStorage.getItem(VIEW_STATE_KEY);
+      if (!raw) return;
+      const st = JSON.parse(raw);
+      if (st.activeType) activeType = st.activeType;
+      if (st.filterBy) document.getElementById("filterBySelect").value = st.filterBy;
+      if (st.sortBy) document.getElementById("sortSelect").value = st.sortBy;
+      if (typeof st.search === "string") document.getElementById("searchInput").value = st.search;
+      if (st.visibleCount && st.visibleCount > PAGE_SIZE) visibleCount = st.visibleCount;
+      populateFilterValues();
+      if (st.filterVal) document.getElementById("filterValueSelect").value = st.filterVal;
+      if (typeof st.scrollY === "number" && st.scrollY > 0) pendingScrollRestore = st.scrollY;
+    } catch {}
+  }
+
+  function applyPendingScroll() {
+    if (pendingScrollRestore === null) return;
+    const target = pendingScrollRestore;
+    pendingScrollRestore = null;
+    setTimeout(() => { window.scrollTo({ top: target, behavior: "instant" }); }, 60);
+  }
+
+  function saveFormDraft() {
+    if (!document.getElementById("formModal").classList.contains("open")) return;
+    if (document.getElementById("fId").value) return; // solo borrador de piezas nuevas
+    try {
+      const draft = {
+        tipo: document.getElementById("fTipo").value,
+        pais: document.getElementById("fPais").value,
+        denominacion: document.getElementById("fDenominacion").value,
+        anio: document.getElementById("fAnio").value,
+        referencia: document.getElementById("fReferencia").value,
+        ceca: document.getElementById("fCeca").value,
+        emperador: document.getElementById("fEmperador").value,
+        peso: document.getElementById("fPeso").value,
+        conservacion: document.getElementById("fConservacion").value,
+        material: document.getElementById("fMaterial").value,
+        diametro: document.getElementById("fDiametro").value,
+        precio: document.getElementById("fPrecio").value,
+        notas: document.getElementById("fNotas").value
+      };
+      const hasContent = draft.pais || draft.denominacion || draft.anio || draft.referencia || draft.notas;
+      if (hasContent) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    } catch {}
+  }
+
+  function clearFormDraft() {
+    localStorage.removeItem(DRAFT_KEY);
+  }
+
+  // --- PROTECCIÓN DEL BOTÓN «ATRÁS» EN MÓVIL ---
+  let lastBackPress = 0;
+  function initHistoryGuard() {
+    try { history.replaceState({ numisRoot: true }, ""); } catch {}
+    try { history.pushState({ numisGuard: true }, ""); } catch {}
+  }
+
+  function closeTopOverlayIfOpen() {
+    if (document.getElementById("lightboxModal").classList.contains("open")) { closeLightbox(); return true; }
+    if (document.getElementById("cropModal").classList.contains("open")) { closeModal("cropModal"); return true; }
+    if (document.getElementById("camModal").classList.contains("open")) { closeLiveCamera(); return true; }
+    if (document.getElementById("numistaModal").classList.contains("open")) { closeModal("numistaModal"); return true; }
+    if (document.getElementById("scanModal").classList.contains("open")) { closeModal("scanModal"); return true; }
+    if (document.getElementById("formModal").classList.contains("open")) { closeModal("formModal"); return true; }
+    if (document.getElementById("detailModal").classList.contains("open")) { closeModal("detailModal"); return true; }
+    if (document.getElementById("settingsModal").classList.contains("open")) { closeModal("settingsModal"); return true; }
+    return false;
+  }
+
+  window.addEventListener("popstate", () => {
+    if (closeTopOverlayIfOpen()) {
+      try { history.pushState({ numisGuard: true }, ""); } catch {}
+      return;
+    }
+    const now = Date.now();
+    if (now - lastBackPress < 2200) {
+      saveViewState();
+      return; // permite salir si pulsa dos veces seguidas
+    }
+    lastBackPress = now;
+    saveViewState();
+    showToast("Pulsa atrás otra vez para salir");
+    try { history.pushState({ numisGuard: true }, ""); } catch {}
+  });
+
+  window.addEventListener("pagehide", saveViewState);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") { saveViewState(); saveFormDraft(); }
+  });
 
   function getApiUrl() { return localStorage.getItem(URL_KEY) || DEFAULT_API_URL; }
   function getGeminiKey() { return (localStorage.getItem(GEMINI_KEY) || "").trim(); }
@@ -924,6 +1044,49 @@
         showToast(`Categoría "${added}" creada`);
       } else sel.value = lastValidTipo;
     } else lastValidTipo = sel.value;
+    saveFormDraft();
+  }
+
+  function onFilterByChange() {
+    document.getElementById("filterValueSelect").value = "";
+    visibleCount = PAGE_SIZE;
+    saveViewState();
+    render();
+  }
+
+  function populateFilterValues() {
+    const filterBy = document.getElementById("filterBySelect").value;
+    const valSel = document.getElementById("filterValueSelect");
+    const curVal = valSel.value;
+
+    const labels = {
+      pais: "Todos los países",
+      emperador: "Todos los gobernantes",
+      anio: "Todos los años",
+      material: "Todos los materiales",
+      conservacion: "Todos los estados",
+      ceca: "Todas las cecas"
+    };
+
+    const sourceItems = activeType === "Todas" ? items : items.filter(i => i.tipo === activeType);
+    const valuesSet = new Set();
+    sourceItems.forEach(i => {
+      const v = String(i[filterBy] || "").trim();
+      if (v) valuesSet.add(v);
+    });
+
+    const values = Array.from(valuesSet);
+    if (filterBy === "anio") {
+      values.sort((a, b) => cleanYear(a) - cleanYear(b) || a.localeCompare(b, "es"));
+    } else {
+      values.sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
+    }
+
+    valSel.innerHTML = `<option value="">${labels[filterBy] || "Todos"}</option>` +
+      values.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("");
+
+    if (values.includes(curVal)) valSel.value = curVal;
+    else valSel.value = "";
   }
 
   function renderCategoriesUI() {
@@ -944,13 +1107,9 @@
       .concat(cats.map(c => `<button class="tab ${activeType === c ? 'active' : ''}" data-type="${escapeHtml(c)}">${escapeHtml(c)}</button>`))
       .join("");
 
-    const cf = document.getElementById("countryFilter");
-    const curCountry = cf.value;
-    const collectionCountries = Array.from(new Set(items.map(i => (i.pais || "").trim()).filter(Boolean))).sort((a,b) => a.localeCompare(b, "es"));
-    cf.innerHTML = `<option value="">🌍 Todos los países</option>` +
-      collectionCountries.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
-    if (collectionCountries.includes(curCountry)) cf.value = curCountry;
+    populateFilterValues();
 
+    const collectionCountries = Array.from(new Set(items.map(i => (i.pais || "").trim()).filter(Boolean))).sort((a,b) => a.localeCompare(b, "es"));
     const dl = document.getElementById("countriesList");
     const allCountries = Array.from(new Set([...WORLD_COUNTRIES, ...collectionCountries])).sort((a,b) => a.localeCompare(b, "es"));
     dl.innerHTML = allCountries.map(p => `<option value="${escapeHtml(p)}"></option>`).join("");
@@ -967,7 +1126,9 @@
   }
   function loadLocal() {
     try { const raw = localStorage.getItem(STORAGE_KEY); items = raw ? JSON.parse(raw) : []; } catch { items = []; }
+    restoreViewState();
     render();
+    applyPendingScroll();
   }
   function saveLocal() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); }
@@ -979,7 +1140,7 @@
       const res = await fetch(getApiUrl());
       const data = await res.json();
       if (data && data.ok && Array.isArray(data.items)) {
-        items = data.items; saveLocal(); visibleCount = PAGE_SIZE; render();
+        items = data.items; saveLocal(); render();
         setStatus("ok", "Sincronizado");
       } else setStatus("err", "Error datos");
     } catch { setStatus("err", "Sin conexión"); }
@@ -1289,6 +1450,7 @@
       if (d.ruler?.length) document.getElementById("fEmperador").value = d.ruler.map(r => r.name).join(", ");
       const notes = [d.obverse?.description, d.reverse?.description].filter(Boolean).join(" | ");
       if (notes) document.getElementById("fNotas").value = notes;
+      saveFormDraft();
       closeModal("numistaModal");
       showToast("📚 Datos de Numista cargados");
     } catch (err) {
@@ -1366,6 +1528,7 @@
       if (info.precio && setIfEmpty("fPrecio", String(info.precio).replace(/[^0-9.,]/g, "").replace(",", "."))) filled++;
       if (setIfEmpty("fNotas", info.notas)) filled++;
 
+      saveFormDraft();
       showToast(filled > 0 ? `✨ Rellenados ${filled} campos vacíos` : "✨ Todos los campos ya tenían datos");
     } catch (err) {
       showToast("Error IA: " + (err.message || "falló"));
@@ -1435,6 +1598,7 @@ Devuelve ÚNICAMENTE un JSON válido en español con este formato:
 
   function applySuggestedPrice(val) {
     document.getElementById("fPrecio").value = val;
+    saveFormDraft();
     showToast(`Precio actualizado a ${val} €`);
   }
 
@@ -1517,12 +1681,13 @@ Devuelve ÚNICAMENTE un JSON válido en español con este formato:
   function render() {
     renderCategoriesUI();
     const q = document.getElementById("searchInput").value.trim().toLowerCase();
-    const country = document.getElementById("countryFilter").value;
+    const filterBy = document.getElementById("filterBySelect").value;
+    const filterVal = document.getElementById("filterValueSelect").value;
     const sortBy = document.getElementById("sortSelect").value;
 
     let filtered = items.filter(i => {
       if (activeType !== "Todas" && i.tipo !== activeType) return false;
-      if (country && (i.pais || "").trim() !== country) return false;
+      if (filterVal && String(i[filterBy] || "").trim() !== filterVal) return false;
       if (!q) return true;
       return [i.tipo, i.pais, i.denominacion, i.anio, i.referencia, i.ceca, i.emperador, i.material, i.notas, i.conservacion].join(" ").toLowerCase().includes(q);
     });
@@ -1555,7 +1720,14 @@ Devuelve ÚNICAMENTE un JSON válido en español con este formato:
 
     const slice = filtered.slice(0, visibleCount);
     grid.innerHTML = slice.map(i => `
-      <div class="card" data-ruler="${escapeHtml(i.emperador || "")}" data-pais="${escapeHtml(i.pais || "")}" onclick="openDetail('${String(i.id)}')">
+      <div class="card"
+           data-ruler="${escapeHtml(i.emperador || "")}"
+           data-pais="${escapeHtml(i.pais || "")}"
+           data-anio="${escapeHtml(i.anio || "")}"
+           data-material="${escapeHtml(i.material || "")}"
+           data-conservacion="${escapeHtml(i.conservacion || "")}"
+           data-ceca="${escapeHtml(i.ceca || "")}"
+           onclick="openDetail('${String(i.id)}')">
         <div class="card-img">${i.fotoAnverso ? `<img src="${i.fotoAnverso}" loading="lazy" />` : "🪙"}</div>
         <div class="card-body">
           <span class="card-badge">${escapeHtml(i.tipo || "Moneda")}</span>
@@ -1566,7 +1738,7 @@ Devuelve ÚNICAMENTE un JSON válido en español con este formato:
         </div>
       </div>
     `).join("") + (filtered.length > visibleCount
-      ? `<div class="load-more-wrap"><button class="load-more-btn" onclick="visibleCount+=${PAGE_SIZE}; render();">Cargar más (${filtered.length - visibleCount} restantes)</button></div>`
+      ? `<div class="load-more-wrap"><button class="load-more-btn" onclick="visibleCount+=${PAGE_SIZE}; saveViewState(); render();">Cargar más (${filtered.length - visibleCount} restantes)</button></div>`
       : "");
   }
 
@@ -1580,6 +1752,21 @@ Devuelve ÚNICAMENTE un JSON válido en español con este formato:
     isDuplicating = copyMode;
     document.getElementById("tasacionBox").classList.remove("show");
     document.getElementById("tasacionBox").innerHTML = "";
+
+    if (!item && !copyMode) {
+      const rawDraft = localStorage.getItem(DRAFT_KEY);
+      if (rawDraft) {
+        try {
+          const d = JSON.parse(rawDraft);
+          if ((d.denominacion || d.pais || d.referencia) && confirm("Tienes un borrador sin guardar de una pieza nueva. ¿Quieres recuperarlo?")) {
+            item = d;
+          } else {
+            clearFormDraft();
+          }
+        } catch { clearFormDraft(); }
+      }
+    }
+
     document.getElementById("formTitle").textContent = copyMode
       ? "Nueva pieza (duplicada)"
       : (item && item.id ? "Editar pieza" : "Nueva pieza");
@@ -1647,6 +1834,8 @@ Devuelve ÚNICAMENTE un JSON válido en español con este formato:
     openModal("detailModal");
   }
 
+  document.getElementById("itemForm").addEventListener("input", saveFormDraft);
+
   document.getElementById("itemForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const rawId = document.getElementById("fId").value;
@@ -1690,12 +1879,14 @@ Devuelve ÚNICAMENTE un JSON válido en español con este formato:
       const saved = (data && data.ok && data.item) ? data.item : item;
       const idx = items.findIndex(x => String(x.id) === String(id));
       if (idx >= 0) items[idx] = saved; else items.unshift(saved);
+      clearFormDraft();
       saveLocal(); render(); setStatus("ok", "Sincronizado"); showToast("Guardado en Google Sheets");
       isDuplicating = false;
       closeModal("formModal");
     } catch {
       const idx = items.findIndex(x => String(x.id) === String(id));
       if (idx >= 0) items[idx] = item; else items.unshift(item);
+      clearFormDraft();
       saveLocal(); render(); setStatus("err", "Guardado local"); showToast("Sin conexión: guardado en caché local");
       isDuplicating = false;
       closeModal("formModal");
@@ -1829,9 +2020,9 @@ Devuelve ÚNICAMENTE un JSON válido en español con este formato:
 
   document.getElementById("tabs").addEventListener("click", e => {
     const btn = e.target.closest(".tab"); if (!btn) return;
-    activeType = btn.dataset.type; visibleCount = PAGE_SIZE; render();
+    activeType = btn.dataset.type; visibleCount = PAGE_SIZE; saveViewState(); render();
   });
-  document.getElementById("searchInput").addEventListener("input", () => { visibleCount = PAGE_SIZE; render(); });
+  document.getElementById("searchInput").addEventListener("input", () => { visibleCount = PAGE_SIZE; saveViewState(); render(); });
   document.getElementById("btnAdd").addEventListener("click", () => openAddModal());
   document.getElementById("btnScan").addEventListener("click", () => openModal("scanModal"));
   document.getElementById("btnSync").addEventListener("click", syncFromCloud);
@@ -1852,7 +2043,7 @@ Devuelve ÚNICAMENTE un JSON válido en español con este formato:
     syncFromCloud();
   });
 
-  // --- Barra fija dinámica de Emperador / Presidente al hacer scroll ---
+  // --- Barra fija dinámica sincronizada con el desplegable superior ---
   const stickyBar = document.getElementById("stickyRulerBar");
   let scrollTicking = false;
 
@@ -1875,13 +2066,36 @@ Devuelve ÚNICAMENTE un JSON válido en español con este formato:
     }
 
     if (currentCard) {
+      const filterBy = document.getElementById("filterBySelect").value;
+      const icons = {
+        pais: "🌍",
+        emperador: "👑",
+        anio: "📅",
+        material: "🧪",
+        conservacion: "⭐",
+        ceca: "🏛️"
+      };
+      const fieldMap = {
+        pais: currentCard.dataset.pais,
+        emperador: currentCard.dataset.ruler,
+        anio: currentCard.dataset.anio,
+        material: currentCard.dataset.material,
+        conservacion: currentCard.dataset.conservacion,
+        ceca: currentCard.dataset.ceca
+      };
+
+      const chosenVal = (fieldMap[filterBy] || "").trim();
       const ruler = (currentCard.dataset.ruler || "").trim();
       const pais = (currentCard.dataset.pais || "").trim();
-      if (ruler) {
+
+      if (chosenVal) {
+        stickyBar.textContent = `${icons[filterBy] || "🪙"} ${chosenVal}`;
+        stickyBar.classList.add("visible");
+      } else if (ruler) {
         stickyBar.textContent = `👑 ${ruler}`;
         stickyBar.classList.add("visible");
       } else if (pais) {
-        stickyBar.textContent = `🌍 ${pais} (sin gobernante)`;
+        stickyBar.textContent = `🌍 ${pais}`;
         stickyBar.classList.add("visible");
       } else {
         stickyBar.classList.remove("visible");
@@ -1896,8 +2110,11 @@ Devuelve ÚNICAMENTE un JSON válido en español con este formato:
       window.requestAnimationFrame(updateStickyRuler);
       scrollTicking = true;
     }
+    clearTimeout(scrollSaveTimer);
+    scrollSaveTimer = setTimeout(saveViewState, 250);
   }, { passive: true });
 
+  initHistoryGuard();
   loadLocal();
   syncFromCloud();
 </script>
